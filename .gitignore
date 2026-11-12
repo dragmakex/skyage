@@ -35,3 +35,11 @@ __pycache__/
 *.keystore
 keystore.properties
 signing.properties
+
+# Working notes for a rebuild: the spec, the work order, the agent rules and the loop runner are
+# for this machine only — they describe how the app was made, not what it is.
+/SPEC.md
+/PROMPT.md
+/AGENTS.md
+/tools/ralph.sh
+/tools/ralph-read.py
