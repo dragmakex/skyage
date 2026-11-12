@@ -1,6 +1,7 @@
 package com.skyage.app
 
 import com.skyage.app.data.feedNotice
+import com.skyage.app.data.isConnectionFailure
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,6 +30,17 @@ class FeedNoticeTest {
         val notice = feedNotice(IllegalStateException("HTTP 429"))
         assertEquals("HTTP 429", notice.text)
         assertFalse("a rate limit is not a lost connection", notice.text.contains("connection"))
+    }
+
+    @Test
+    fun aRefusedRequestIsNotWorthRetrying() {
+        // The retry in refresh() asks the feed again, which spends a credit; only ask again when
+        // the connection itself was the problem.
+        assertTrue(isConnectionFailure(UnknownHostException("api.example")))
+        assertTrue(isConnectionFailure(SocketTimeoutException("timeout")))
+        assertTrue(isConnectionFailure(ConnectException("refused")))
+        assertFalse(isConnectionFailure(java.io.IOException("Live feed limit reached.")))
+        assertFalse(isConnectionFailure(java.io.IOException("Live feed returned HTTP 503")))
     }
 
     @Test

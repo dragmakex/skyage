@@ -8,17 +8,27 @@ package com.skyage.app.data
 data class Notice(val text: String, val isError: Boolean = false)
 
 /**
- * What a failed refresh says. A DNS answer that fails mid-handoff, a timeout and a refused
- * connection are one sentence because they are one thing to the user — the feed was not reached;
- * anything else has to name itself, because guessing "check your connection" for a server that
- * answered badly sends the user to fix something that is not broken.
+ * Whether the feed was never reached at all. A DNS answer that fails mid-handoff, a timeout and a
+ * refused connection are one thing to the user and one thing to a retry. A server that answered —
+ * a rate limit, a bad gateway — is neither: it will say the same thing again, and asking costs a
+ * credit, so the words and the retry both go through this one predicate rather than two lists.
+ */
+internal fun isConnectionFailure(e: Exception): Boolean = when (e) {
+    is java.net.UnknownHostException,
+    is java.net.SocketTimeoutException,
+    is java.net.ConnectException,
+    -> true
+    else -> false
+}
+
+/**
+ * What a failed refresh says. An unreached feed gets the sentence about the connection, because
+ * there is nothing else to check; anything else has to name itself, because guessing "check your
+ * connection" for a server that answered badly sends the user to fix something that is not broken.
  */
 internal fun feedNotice(e: Exception): Notice = Notice(
-    text = when (e) {
-        is java.net.UnknownHostException,
-        is java.net.SocketTimeoutException,
-        is java.net.ConnectException,
-        -> "Can't reach the live feed. Check your connection."
+    text = when {
+        isConnectionFailure(e) -> "Can't reach the live feed. Check your connection."
         else -> e.message?.takeIf { it.isNotBlank() }
             ?: "Live positions are unavailable right now."
     },

@@ -18,6 +18,7 @@ import com.skyage.app.data.phaseFor
 import com.skyage.app.data.TrackedFlight
 import com.skyage.app.data.Trip
 import com.skyage.app.data.feedNotice
+import com.skyage.app.data.isConnectionFailure
 import com.skyage.app.data.tripKey
 import com.skyage.app.geo.crossTrackKm
 import com.skyage.app.geo.distanceKm
@@ -82,9 +83,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val states = try {
                     liveClient.snapshot(force = force)
-                } catch (_: Exception) {
-                    // A DNS answer that fails during a VPN or Wi-Fi/LTE handoff is cached as
-                    // negative for a second or two; one retry almost always clears it.
+                } catch (e: Exception) {
+                    // Only a connection that never opened is worth a second ask: a DNS answer
+                    // cached negative during a VPN or Wi-Fi/LTE handoff clears in a second or two.
+                    // A server that answered — a rate limit, a bad gateway — repeats itself, and
+                    // the retry would spend another credit to hear the same refusal.
+                    if (!isConnectionFailure(e)) throw e
                     delay(2_000)
                     liveClient.snapshot(force = true)
                 }
