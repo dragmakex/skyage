@@ -6,14 +6,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.sp
 import com.skyage.app.data.Airport
 import com.skyage.app.data.LiveState
@@ -30,8 +33,17 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Self-contained route card: Web-Mercator, auto-fitted to the route, drawing the recovered
- * airport dataset as the landmass reference so no tile server or API key is needed.
+ * The earth is a backdrop, not a poster: at this opacity the plate's flat sea sinks into the card's
+ * own floor and the land reads as land, without competing with the route or the aircraft.
+ */
+private const val PLATE_ALPHA = 0.45f
+
+/** Mercator x is linear in longitude, so the plate needs one column; y is not, hence 64 rows. */
+private const val PLATE_ROWS = 64
+
+/**
+ * Self-contained route card: Web-Mercator, auto-fitted to the route, with the bundled plate warped
+ * onto it for land and sea, so no tile server or API key is needed.
  */
 @Composable
 fun FlightMap(
@@ -42,8 +54,12 @@ fun FlightMap(
     modifier: Modifier = Modifier,
 ) {
     val dust = remember(airports) { Dust(airports.size) }
+    val mesh = remember { PlateMesh(PLATE_ROWS) }
+    val window = LocalWindowInfo.current.containerSize
+    val plate = rememberPlate("globe_plate.jpg", window.width, window.height)
+
     Canvas(modifier = modifier) {
-        drawRect(color = Color(0xFF070C18))
+        drawRect(color = Sky.MapSea)
 
         val lat = live?.lat
         val lon = live?.lon
@@ -71,6 +87,7 @@ fun FlightMap(
 
         val proj = Projection.build(points, size.width, size.height, shift)
 
+        plate?.let { drawPlate(it, proj, mesh) }
         drawGraticule(proj)
         drawAirportDust(airports, proj, dust)
 
@@ -137,8 +154,50 @@ private fun DrawScope.drawAirportDust(airports: List<Airport>, proj: Projection,
             i += 2
         }
     }
-    // The dataset is the only landmass reference on this map, so keep it clearly visible.
     drawContext.canvas.nativeCanvas.drawPoints(dust.xy, dust.paint)
+}
+
+/**
+ * Warps the equirectangular plate onto the Mercator card, row by row. The mesh is one cell wide
+ * because longitude is linear in both spaces; only latitude needs subdividing into rows.
+ *
+ * shortcut: one world plate, so a short hop's map magnifies it and goes soft; upgrade to a
+ * per-viewport crop if that ever costs more than it is worth.
+ */
+private fun DrawScope.drawPlate(plate: ImageBitmap, proj: Projection, mesh: PlateMesh) {
+    val verts = mesh.verts
+    val left = proj.xRaw(-180.0)
+    val right = proj.xRaw(180.0)
+    var i = 0
+    for (row in 0..PLATE_ROWS) {
+        val y = proj.y(90.0 - 180.0 * row / PLATE_ROWS)
+        verts[i++] = left
+        verts[i++] = y
+        verts[i++] = right
+        verts[i++] = y
+    }
+
+    val canvas = drawContext.canvas.nativeCanvas
+    val bitmap = plate.asAndroidBitmap()
+    val world = right - left
+    // A route across the antimeridian must not fall off the plate's edge, so the neighbouring
+    // copies are drawn a world apart. The canvas clips whatever lands outside the card.
+    val save = canvas.save()
+    canvas.translate(-world, 0f)
+    canvas.drawBitmapMesh(bitmap, 1, PLATE_ROWS, verts, 0, null, 0, mesh.paint)
+    canvas.translate(world, 0f)
+    canvas.drawBitmapMesh(bitmap, 1, PLATE_ROWS, verts, 0, null, 0, mesh.paint)
+    canvas.translate(world, 0f)
+    canvas.drawBitmapMesh(bitmap, 1, PLATE_ROWS, verts, 0, null, 0, mesh.paint)
+    canvas.restoreToCount(save)
+}
+
+/** The plate mesh's reusable vertex buffer and paint, so a redraw allocates nothing. */
+private class PlateMesh(rows: Int) {
+    val verts = FloatArray((rows + 1) * 4)
+    val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG).apply {
+        alpha = (PLATE_ALPHA * 255).roundToInt()
+    }
 }
 
 private fun DrawScope.drawRoute(
@@ -222,7 +281,7 @@ private fun DrawScope.drawAircraft(lon: Double, lat: Double, heading: Double?, p
 }
 
 /** Fits Mercator coordinates into a canvas, preserving aspect ratio. */
-private class Projection(
+internal class Projection(
     private val scale: Double,
     private val centerX: Double,
     private val centerY: Double,
@@ -236,12 +295,23 @@ private class Projection(
     private fun shift(lonDeg: Double): Double =
         if (shiftDeg != 0.0 && lonDeg < 0) lonDeg + shiftDeg else lonDeg
 
-    fun x(lonDeg: Double): Float = ((toRadians(shift(lonDeg)) - centerX) * scale + w / 2).toFloat()
+    fun x(lonDeg: Double): Float = xRaw(shift(lonDeg))
+
+    /**
+     * Longitude to x in the plate's own -180..180 space. The antimeridian fold that keeps a route
+     * contiguous must not reach the plate: its copies are already a world apart.
+     */
+    fun xRaw(lonDeg: Double): Float = ((toRadians(lonDeg) - centerX) * scale + w / 2).toFloat()
 
     fun y(latDeg: Double): Float = ((centerY - mercatorY(latDeg)) * scale + h / 2).toFloat()
 
     companion object {
-        fun build(points: List<Pair<Double, Double>>, w: Float, h: Float, shiftDeg: Double): Projection {
+        internal fun build(
+            points: List<Pair<Double, Double>>,
+            w: Float,
+            h: Float,
+            shiftDeg: Double,
+        ): Projection {
             if (points.isEmpty() || w <= 0f || h <= 0f) {
                 return Projection(
                     scale = min(w / (2 * Math.PI), h / 3.4),

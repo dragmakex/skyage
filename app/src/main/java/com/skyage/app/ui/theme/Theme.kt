@@ -38,6 +38,8 @@ object Sky {
     val GlassVeil = Color(0xA6070C18)
     // Night sky behind the globe and the map.
     val Night = Color(0xFF04070F)
+    // The route map's sea: the floor the land plate is drawn over.
+    val MapSea = Color(0xFF070C18)
     val AuroraTop = Color(0xFF1D4ED8)
     val AuroraBlue = Color(0xFF0B2A63)
 }

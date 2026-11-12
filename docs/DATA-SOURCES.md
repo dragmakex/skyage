@@ -9,7 +9,7 @@ No asset is extracted from another app.
 | Airlines (name, IATA → ICAO designator) | `app/src/main/assets/airlines.dat` | [Wikidata](https://www.wikidata.org) SPARQL: airlines with P229 (IATA) and P230 (ICAO) | CC0 |
 | Live aircraft positions | fetched at runtime from `https://opensky-network.org/api/states/all` | [OpenSky Network](https://opensky-network.org) | See their [terms](https://openskynetwork.org/about/terms-of-use) — commercial use needs a licence, research use requires a citation |
 | Airline marks | *not shipped* | — | Airline logos are trademarks; the UI shows the IATA code in a tile instead |
-| Globe plate | `app/src/main/assets/globe_plate.jpg` (2048×1024, 208 KB) | [NASA GIBS](https://gibs.earthdata.nasa.gov/) — Blue Marble Next Generation, the MODIS 500 m mosaic, equirectangular (EPSG:4326) tiles at level 3 | Public domain (NASA imagery, no copyright); credit **NASA EOSDIS GIBS / Blue Marble Next Generation** |
+| Globe plate | `app/src/main/assets/globe_plate.jpg` (2048×1024, 208 KB) | [NASA GIBS](https://gibs.earthdata.nasa.gov/) — Blue Marble Next Generation, the MODIS 500 m mosaic, equirectangular (EPSG:4326) tiles at level 3 | Public domain (NASA imagery, no copyright); credit **NASA EOSDIS GIBS / Blue Marble Next Generation**. The same file is warped onto the route map for its land/sea split — one plate, one licence |
 
 ## Regenerating the bundled datasets
 ```bash
