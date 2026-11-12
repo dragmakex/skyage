@@ -62,3 +62,10 @@ rule — a keep rule that hides a real bug is worse than the bug.
 declares `INTERNET` and `ACCESS_NETWORK_STATE`, plus the signature-level
 `com.skyage.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` that `androidx.core` adds for its own
 non-exported dynamic receivers — it grants nothing to anyone else and is not a runtime permission.
+On Android 16 the platform also lists `ACCESS_LOCAL_NETWORK` among the *requested* permissions of
+any app holding `INTERNET`; it is not in our manifest and is not granted.
+
+The release APK installs and runs: cold `am start -W` reported 3492 ms to the first frame (software
+GPU, emulator — that is not a device number), the sheet showed live data after the first poll, and
+`logcat` held no `FATAL EXCEPTION` for the process. First frame is above the 2 s budget in `SPEC.md`
+§7, which is the next thing to measure and fix.
