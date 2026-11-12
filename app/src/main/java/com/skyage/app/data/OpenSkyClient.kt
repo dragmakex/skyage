@@ -51,13 +51,10 @@ class OpenSkyClient {
         }
         try {
             conn.getHeaderField("X-Rate-Limit-Remaining")?.toIntOrNull()?.let { remaining = it }
-            val code = conn.responseCode
-            if (code == 429) {
-                // Not every 429 carries the remaining-credits header; assume the budget is gone.
-                remaining = 0
-                throw IOException("Live feed limit reached. Try again later.")
+            refusalFor(conn.responseCode)?.let { refusal ->
+                refusal.creditsLeft?.let { remaining = it }
+                throw refusal
             }
-            if (code !in 200..299) throw IOException("Live feed returned HTTP $code")
 
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             val root = JSONObject(body)
@@ -80,6 +77,26 @@ class OpenSkyClient {
         const val STATES_URL = "https://opensky-network.org/api/states/all"
         const val CACHE_MS = 60_000L
     }
+}
+
+/**
+ * A status the live feed refused with, and the credits it leaves in the day's budget.
+ */
+internal class FeedRefusal(message: String, val creditsLeft: Int?) : IOException(message)
+
+/**
+ * What an HTTP status means to the app. A 429 is the day's credit spent: the sheet says so in the
+ * feed's own terms and the poll interval drops to its slow heartbeat, because asking again costs
+ * another credit for the same refusal. Not every 429 carries the remaining-credits header, so the
+ * budget is treated as gone rather than as unknown. Any other non-2xx is the server's fault, not
+ * the budget's, so whatever the header reported survives it.
+ *
+ * Pure, and outside the network call so that a refusal has a test without a server.
+ */
+internal fun refusalFor(code: Int): FeedRefusal? = when {
+    code == 429 -> FeedRefusal("Live feed limit reached. Try again later.", creditsLeft = 0)
+    code !in 200..299 -> FeedRefusal("Live feed returned HTTP $code", creditsLeft = null)
+    else -> null
 }
 
 /**

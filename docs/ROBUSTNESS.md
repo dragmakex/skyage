@@ -10,7 +10,7 @@ from `emulator-5554` (Pixel_10, 1080×2424, density 420).
 | --- | --- | --- | --- |
 | 1 | No network | The sheet keeps the last known fix and says `Can't reach the live feed. Check your connection.` above the list. Nothing is claimed to be current, and the notice is marked as an error so the sheet draws the lost-feed mark rather than treating it like a refused save. | `FeedNoticeTest.unreachableHostSendsTheUserToTheConnection`, `everyFailedRefreshIsMarkedAsAnError`; seen on the release build with Wi-Fi and data off |
 | 2 | DNS failure | Same sentence and same state as no network: to the user it is one thing. One retry two seconds later, because an answer cached negative during a Wi-Fi/LTE handoff clears almost immediately. | `FeedNoticeTest.unreachableHostSendsTheUserToTheConnection` |
-| 3 | 429 / quota spent | The feed's own words (`Live feed limit reached. Try again later.`), never the connection sentence, and **no retry**: a second ask costs another credit and hears the same refusal. The poll interval backs off to 15 minutes once the remaining-credit header says the day is spent (5 minutes below 150, 1 minute above). | `FeedNoticeTest.aServerThatAnsweredKeepsItsOwnWords`, `aRefusedRequestIsNotWorthRetrying`, `PollIntervalTest.*` — see the gap note below |
+| 3 | 429 / quota spent | The feed's own words (`Live feed limit reached. Try again later.`), never the connection sentence, and **no retry**: a second ask costs another credit and hears the same refusal. The poll interval backs off to 15 minutes once the remaining-credit header says the day is spent (5 minutes below 150, 1 minute above). | `FeedRefusalTest.aSpentQuotaNamesItselfAndStopsAskingSoOften` pins the 429 → sentence → 15-minute interval chain, `anyOtherBadStatusIsTheServersAndKeepsTheBudgetCount` that a 503 does not claim the budget, plus `FeedNoticeTest.aServerThatAnsweredKeepsItsOwnWords`, `aRefusedRequestIsNotWorthRetrying`, `PollIntervalTest.*` |
 | 4 | Malformed feed row | A truncated row is dropped; a null or wrongly typed field costs that field, not the aircraft, because losing a real fix over one bad column is worse than showing the columns that are known. | `FeedRowTest.aTruncatedRowIsSkippedRatherThanRead`, `aWronglyTypedFieldCostsThatFieldAndNotTheRow` |
 | 5 | Missing, corrupt or foreign file | Every store read is `runCatching` → empty: a flight list, a trip log or a seen-cache that will not parse costs the data in it and never the app. Writes go to a staged file and are renamed over the target, so a kill mid-write cannot truncate the followed list. | `SeenCacheTest.a truncated or foreign line is skipped, not fatal`, `VoyageTest.malformed lines are skipped, not fatal` / `a half written line at the end is dropped, not fatal`, `StoreWriteTest.*`. The JSON followed list has no test — see the gap note below. |
 | 6 | Clock skew | A fix stamped in the future is never described as today: it falls to the dated form (`on 7 Nov at 13:51Z`), so a skewed clock reads as an old fix instead of a fresh one. | `NoSignalCopyTest.a fix dated in the future is not claimed as today`, `a fix from yesterday says so`, `an older fix names the day` |
@@ -20,10 +20,6 @@ from `emulator-5554` (Pixel_10, 1080×2424, density 420).
 
 ## Gaps, stated rather than hidden
 
-- **Row 3: the 429 → "budget spent" wiring is not unit-tested.** The decision lives inside the
-  HTTP call (`OpenSkyClient.fetch`), which needs a server. The pure parts either side of it —
-  `isConnectionFailure` and `pollIntervalMs` — are tested, so a regression would have to be in the
-  three lines between them.
 - **Row 5: a corrupt `flights.json` has no test.** `org.json` is a stub on the JVM test classpath
   and adding the real jar would be a new dependency, so the fallback is only guarded by the
   `runCatching` around it. It was seen working: a 0-byte `flights.json` on the emulator started the
