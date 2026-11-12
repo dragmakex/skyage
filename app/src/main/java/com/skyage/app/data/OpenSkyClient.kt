@@ -65,22 +65,10 @@ class OpenSkyClient {
             val out = ArrayList<LiveState>(states.length())
             for (i in 0 until states.length()) {
                 val s = states.optJSONArray(i) ?: continue
-                if (s.length() < 11) continue
-                out.add(
-                    LiveState(
-                        icao24 = s.optString(0),
-                        callsign = s.optString(1).trim(),
-                        originCountry = s.optString(2),
-                        lastContact = s.optLong(4, 0L),
-                        lon = s.optDoubleOrNull(5),
-                        lat = s.optDoubleOrNull(6),
-                        baroAltitudeM = s.optDoubleOrNull(7),
-                        onGround = s.optBoolean(8, false),
-                        velocityMs = s.optDoubleOrNull(9),
-                        headingDeg = s.optDoubleOrNull(10),
-                        verticalRateMs = if (s.length() > 11) s.optDoubleOrNull(11) else null,
-                    )
-                )
+                // JSON null -> Kotlin null, so a row that cannot say a field says so instead of
+                // handing back 0.0 for a position nobody reported.
+                val row = (0 until s.length()).map { j -> if (s.isNull(j)) null else s.opt(j) }
+                stateFromRow(row)?.let { out.add(it) }
             }
             return out
         } finally {
@@ -104,9 +92,25 @@ internal fun pollIntervalMs(remainingCredits: Int?): Long = when {
     else -> 15 * 60_000L
 }
 
-/** OpenSky encodes "not reported" as JSON null; optDouble would hand back 0.0 or NaN. */
-private fun org.json.JSONArray.optDoubleOrNull(index: Int): Double? {
-    if (index >= length() || isNull(index)) return null
-    val v = optDouble(index, Double.NaN)
-    return if (v.isNaN()) null else v
+/**
+ * One `states/all` row, or null when the row is too short to describe an aircraft. The feed is a
+ * positional array, so the only unusable row is a truncated one; a null or wrongly typed field is
+ * a field the feed did not report, and dropping the whole aircraft over it would lose a real fix.
+ * Kept off `org.json` so a malformed row has a test that runs on the JVM.
+ */
+internal fun stateFromRow(row: List<Any?>): LiveState? {
+    if (row.size < 11) return null
+    return LiveState(
+        icao24 = row[0] as? String ?: "",
+        callsign = (row[1] as? String ?: "").trim(),
+        originCountry = row[2] as? String ?: "",
+        lastContact = (row[4] as? Number)?.toLong() ?: 0L,
+        lon = (row[5] as? Number)?.toDouble(),
+        lat = (row[6] as? Number)?.toDouble(),
+        baroAltitudeM = (row[7] as? Number)?.toDouble(),
+        onGround = row[8] as? Boolean ?: false,
+        velocityMs = (row[9] as? Number)?.toDouble(),
+        headingDeg = (row[10] as? Number)?.toDouble(),
+        verticalRateMs = (row.getOrNull(11) as? Number)?.toDouble(),
+    )
 }
