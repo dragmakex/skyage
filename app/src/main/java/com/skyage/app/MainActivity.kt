@@ -13,7 +13,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.skyage.app.ui.AddFlightScreen
 import com.skyage.app.ui.FlightDetailScreen
@@ -67,12 +70,21 @@ private fun SkyageRoot(vm: AppViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.Home) }
 
-    // Keep the live snapshot fresh while the UI is on screen.
-    LaunchedEffect(state.ready) {
+    // Keep the live snapshot fresh while the UI is on screen, and only then: a background poll
+    // spends the day's anonymous credit on positions nobody is looking at. The gate is explicit
+    // because a bare effect keeps ticking behind the launcher on any device that does not freeze
+    // cached processes.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(state.ready, lifecycleOwner) {
         if (!state.ready) return@LaunchedEffect
-        while (true) {
-            delay(vm.pollIntervalMs())
-            vm.refresh(force = true)
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            // Coming back to a stale sheet asks for a snapshot straight away; the client's own
+            // 60 s cache decides whether that costs a request.
+            vm.refresh(force = false)
+            while (true) {
+                delay(vm.pollIntervalMs())
+                vm.refresh(force = true)
+            }
         }
     }
 
