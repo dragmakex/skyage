@@ -81,10 +81,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val states = try {
                     liveClient.snapshot(force = force)
-                } catch (first: Exception) {
+                } catch (_: Exception) {
                     // A DNS answer that fails during a VPN or Wi-Fi/LTE handoff is cached as
                     // negative for a second or two; one retry almost always clears it.
-                    android.util.Log.w("Skyage", "live refresh failed, retrying", first)
                     delay(2_000)
                     liveClient.snapshot(force = true)
                 }
@@ -103,7 +102,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } catch (e: Exception) {
-                android.util.Log.w("Skyage", "live refresh failed twice", e)
+                // The notice is the whole report: a shipping build says nothing in logcat, and a
+                // user who cannot reach the feed gets the sentence instead of a stack trace.
                 _state.update {
                     it.copy(
                         refreshing = false,
