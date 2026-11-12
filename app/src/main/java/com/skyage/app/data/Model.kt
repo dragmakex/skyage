@@ -77,6 +77,19 @@ fun arrivedAt(last: LiveState?, dest: Airport?, radiusKm: Double = ARRIVAL_RADIU
     return distanceKm(lat, lon, airport.lat, airport.lon) <= radiusKm
 }
 
+/**
+ * The one verdict a followed flight gets, decided in the order SPEC §3.2 fixes: a live fix speaks
+ * for itself, and only a fix at the destination licenses the word "landed". Reaching an airport
+ * on the ground is not enough on its own — a stop at a diversion airport is still on the ground.
+ */
+internal fun phaseFor(live: LiveState?, landed: Boolean): FlightPhase = when {
+    live == null && landed -> FlightPhase.LANDED
+    live == null -> FlightPhase.NO_DATA
+    live.onGround && landed -> FlightPhase.LANDED
+    live.onGround -> FlightPhase.ON_GROUND
+    else -> FlightPhase.AIRBORNE
+}
+
 /** A tracked flight joined with its live state and computed route progress. */
 data class FlightView(
     val flight: TrackedFlight,

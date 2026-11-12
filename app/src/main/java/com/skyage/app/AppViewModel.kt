@@ -14,6 +14,7 @@ import com.skyage.app.data.Notice
 import com.skyage.app.data.offRoute
 import com.skyage.app.data.OpenSkyClient
 import com.skyage.app.data.ParsedFlightNumber
+import com.skyage.app.data.phaseFor
 import com.skyage.app.data.TrackedFlight
 import com.skyage.app.data.Trip
 import com.skyage.app.data.feedNotice
@@ -226,13 +227,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // "Landed" is the same fact from two angles: an aircraft still transmitting on the
             // ground at its destination, or one that stopped transmitting there.
             val landed = arrivedAt(live ?: known, dest)
-            val phase = when {
-                live == null && landed -> FlightPhase.LANDED
-                live == null -> FlightPhase.NO_DATA
-                live.onGround && landed -> FlightPhase.LANDED
-                live.onGround -> FlightPhase.ON_GROUND
-                else -> FlightPhase.AIRBORNE
-            }
+            val phase = phaseFor(live, landed)
 
             FlightView(
                 flight = f,
