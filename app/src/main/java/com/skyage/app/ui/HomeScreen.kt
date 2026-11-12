@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.skyage.app.UiState
 import com.skyage.app.data.Airport
@@ -83,12 +84,15 @@ fun HomeScreen(
     // The globe is the haze source: the sheet and the pill blur it for real.
     val hazeState = rememberHazeState()
     val camera = rememberSaveable(stateSaver = CameraSaver) { mutableStateOf(GlobeCamera()) }
+    // The peek is the grabber plus the "Flights / N tracked" header, so it has to grow with the
+    // reader's text size; a fixed 100 dp cut the subtitle off at 200 %.
+    val peekHeight = SHEET_PEEK * LocalDensity.current.fontScale.coerceAtLeast(1f)
 
     CompositionLocalProvider(LocalHazeState provides hazeState) {
         BottomSheetScaffold(
             scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = sheetState),
             containerColor = Sky.Night,
-            sheetPeekHeight = SHEET_PEEK,
+            sheetPeekHeight = peekHeight,
             sheetContainerColor = Color.Transparent,
             sheetDragHandle = null,
             sheetShadowElevation = 0.dp,
