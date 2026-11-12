@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Values lifted from the original Assets.car design tokens. -->
-    <color name="background">#FF1C1C1E</color>
-    <color name="ic_launcher_background">#FF111111</color>
+    <!-- XML cannot read ui/theme/Theme.kt, so the colours the platform draws before Compose runs
+         are repeated here from Sky.Background and the launcher mark's two blues. Keep in step. -->
+    <color name="background">#FF0A0F1E</color>
+    <color name="ic_launcher_background">#FF0A0F1E</color>
+    <color name="ic_launcher_wing">#FF3E7BFA</color>
+    <color name="ic_launcher_wing_deep">#FF1B3C86</color>
 </resources>
