@@ -233,11 +233,18 @@ private fun FlightsSheet(
         when {
             !state.ready -> Spacer(Modifier.fillMaxWidth().weight(1f))
 
-            state.views.isEmpty() -> CenteredMessage(
-                title = "No flights yet",
-                body = "Tap + and enter a flight number like UA123.",
-                modifier = Modifier.weight(1f),
-            )
+            state.views.isEmpty() -> Column(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                EmptyMark()
+                CenteredMessage(
+                    title = "No flights yet",
+                    body = "Tap + and enter a flight number like UA123.",
+                )
+                DataCredit()
+            }
 
             else -> LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -247,6 +254,7 @@ private fun FlightsSheet(
                 items(state.views, key = { it.flight.key }) { view ->
                     FlightCard(view, onClick = { onOpen(view.flight.key) })
                 }
+                item { DataCredit() }
             }
         }
     }
@@ -257,6 +265,23 @@ internal fun Banner(message: String, modifier: Modifier = Modifier) {
     SurfaceCard(modifier = modifier.fillMaxWidth()) {
         Text(message, style = MaterialTheme.typography.bodyMedium, color = Sky.Warn)
     }
+}
+
+/**
+ * The one line the licences require, at the foot of the list. Never a feature bullet: OpenSky's
+ * data is CC BY-SA 4.0 and the NASA plates ask to be credited, so both are named once, quietly,
+ * in the smallest type in the product.
+ */
+@Composable
+internal fun DataCredit(modifier: Modifier = Modifier) {
+    Text(
+        text = "Live data: OpenSky Network, CC BY-SA 4.0 · Imagery: NASA EOSDIS GIBS · " +
+            "Airports: OurAirports · Airlines: Wikidata",
+        style = MaterialTheme.typography.labelSmall,
+        // FinePrint, not SecondaryLabel: a licence line under 4.5:1 is not an attribution.
+        color = Sky.FinePrint,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 14.dp),
+    )
 }
 
 @Composable

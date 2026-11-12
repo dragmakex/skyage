@@ -11,6 +11,7 @@ No asset is extracted from another app.
 | Airline marks | *not shipped* | — | Airline logos are trademarks; the UI shows the IATA code in a tile instead |
 | Globe plate | `app/src/main/assets/globe_plate.jpg` (2048×1024, 208 KB) | [NASA GIBS](https://gibs.earthdata.nasa.gov/) — Blue Marble Next Generation, the MODIS 500 m mosaic, equirectangular (EPSG:4326) tiles at level 3 | Public domain (NASA imagery, no copyright); credit **NASA EOSDIS GIBS / Blue Marble Next Generation**. The same file is warped onto the route map for its land/sea split — one plate, one licence |
 | Voyage page grain | `app/src/main/assets/passport_grain.jpg` (1024×600, 236 KB) | [ambientCG Paper001](https://ambientcg.com/view?id=Paper001), a scanned white paper — colour map only, stretched to full contrast by `tools/BuildPassport.java` and drawn at 6 % alpha | CC0 1.0 (ambientCG, Lennart Demes); no attribution required, credited here anyway |
+| Empty-state mark | `app/src/main/assets/night_mark.png` (1000×500, 185 KB) | [NASA GIBS](https://gibs.earthdata.nasa.gov/) — Earth at Night (2012, VIIRS, Suomi NPP) `VIIRS_CityLights_2012`, level 3 of the 500 m equirectangular matrix, cropped around Europe and the Mediterranean by `tools/BuildMarks.java`. Desaturated to a blue cast and faded top and bottom at build time, so it reads as a horizon of lights rather than a photograph | Public domain (NASA imagery, no copyright); credit **NASA EOSDIS GIBS / Earth at Night (VIIRS, Suomi NPP)** |
 
 ## Regenerating the bundled datasets
 ```bash
@@ -48,6 +49,19 @@ java tools/BuildPlates.java     # writes app/src/main/assets/globe_plate.jpg
 It is left at 2048×1024 because the disc can be zoomed: at the default zoom the plate is decoded
 well above the drawn diameter, and past ~4× the disc goes soft rather than costing 30 MB of bitmap.
 
+## Regenerating the empty-state mark
+
+```bash
+java tools/BuildMarks.java     # writes app/src/main/assets/night_mark.png
+```
+
+Same GIBS tiles, a different product: Earth at Night (VIIRS, Suomi NPP) cached in
+`tools/raw/gibs-night/` (gitignored). The tool crops a window over Europe and the Mediterranean,
+drops the plate's warm colour for a cool luminance — the city lights are amber, and this app has
+exactly one accent — and bakes a soft fade into the alpha channel so the band dissolves at its top
+and bottom edges instead of ending on a rectangle. Posterising to 15 levels costs nothing at the
+opacity it is drawn and keeps the file at 185 KB instead of 540 KB.
+
 ## Regenerating the Voyage page grain
 
 ```bash
@@ -61,8 +75,11 @@ map is per-pixel, which keeps the source tile tileable; `ui/Imagery.kt` repeats 
 
 ## Attribution in the app
 
-`HomeScreen` renders a `DataCredit` line under the flight list, naming OpenSky, OurAirports and
-Wikidata. OpenSky also asks research users to cite:
+`HomeScreen` renders a `DataCredit` line at the foot of the flight list (and under the empty
+state), naming OpenSky, NASA GIBS, OurAirports and Wikidata. It is `Sky.FinePrint` at 11 sp rather
+than `SecondaryLabel`, because the 60 % blue measures 4.35:1 over the sheet and a licence line under
+4.5:1 is not an attribution. Measured on the emulator: 6.9:1. OpenSky also asks research users to
+cite (the citation lives in this file, not in the app, because it is a paragraph):
 
 > Matthias Schäfer, Martin Strohmeier, Vincent Lenders, Ivan Martinovic and Matthias Wilhelm.
 > "Bringing Up OpenSky: A Large-scale ADS-B Sensor Network for Research".

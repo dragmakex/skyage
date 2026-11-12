@@ -3,6 +3,10 @@ package com.skyage.app.ui
 import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -16,8 +20,12 @@ import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -82,4 +90,37 @@ fun Modifier.paperGrain(): Modifier {
     val plate = rememberPlate(PASSPORT_GRAIN, window.width, window.height)
     val brush = remember(plate) { plate?.let { RepeatedBrush(it) } }
     return if (brush == null) this else drawBehind { drawRect(brush, alpha = PAPER_ALPHA) }
+}
+
+private const val EMPTY_MARK = "night_mark.png"
+
+/**
+ * The mark's own alpha already fades its two long edges. This scales the whole band down again so
+ * the sentence below it stays the brightest thing on the sheet: at 0.45 the city lights peak around
+ * luminance 110 against a glass at 30, which is a horizon, not a photograph.
+ */
+private const val EMPTY_MARK_ALPHA = 0.45f
+
+/**
+ * A quiet horizon of city lights above an empty list: the earth the app is about, at the moment
+ * nothing is followed yet. It is a real NASA plate (see `docs/DATA-SOURCES.md`), decoded on an IO
+ * thread at no more than the size it is drawn, and it is decorative — TalkBack skips it.
+ */
+@Composable
+fun EmptyMark(modifier: Modifier = Modifier, height: Dp = 120.dp) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        val widthPx = with(density) { maxWidth.toPx() }.toInt()
+        val heightPx = with(density) { height.toPx() }.toInt()
+        val plate = rememberPlate(EMPTY_MARK, widthPx, heightPx)
+        if (plate != null) {
+            Image(
+                bitmap = plate,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alpha = EMPTY_MARK_ALPHA,
+                modifier = Modifier.fillMaxWidth().height(height),
+            )
+        }
+    }
 }

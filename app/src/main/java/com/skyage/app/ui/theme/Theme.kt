@@ -24,6 +24,12 @@ object Sky {
     val Label = Color(0xFFFFFFFF)
     val SecondaryLabel = Color(0x99A9BEE0)
     val TertiaryLabel = Color(0x66A9BEE0)
+
+    /**
+     * Fine print that still has to be read: the licence line. At 11 sp, 60 % of the same blue
+     * measures 4.35:1 over the sheet — under AA — so this role carries its own, higher alpha.
+     */
+    val FinePrint = Color(0xCCA9BEE0)
     val Fill = Color(0x142E5AA8)
 
     /** The single accent: anything interactive, in progress, or "live". */
