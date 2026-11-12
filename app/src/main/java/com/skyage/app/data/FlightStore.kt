@@ -48,7 +48,7 @@ class FlightStore(context: Context) {
                 }
             )
         }
-        runCatching { file.writeText(arr.toString()) }
+        runCatching { writeAtomic(file, arr.toString()) }
     }
 
     /** Every flight ever followed, with its route: the raw material for the voyage totals. */
@@ -58,7 +58,7 @@ class FlightStore(context: Context) {
     }
 
     fun saveTrips(trips: List<Trip>) {
-        runCatching { tripsFile.writeText(encodeTrips(trips)) }
+        runCatching { writeAtomic(tripsFile, encodeTrips(trips)) }
     }
 
     /** Where each followed callsign was when we last saw it, so a restart does not forget. */
@@ -68,7 +68,25 @@ class FlightStore(context: Context) {
     }
 
     fun saveSeen(seen: Map<String, LiveState>) {
-        runCatching { seenFile.writeText(encodeSeen(seen)) }
+        runCatching { writeAtomic(seenFile, encodeSeen(seen)) }
+    }
+}
+
+/**
+ * Writes beside the target and renames over it, because every one of these files is rewritten
+ * while the app is alive (each follow, each poll) and a process killed mid-write would otherwise
+ * leave a truncated file. The followed list is the one thing the app cannot rebuild, so a crash
+ * has to cost at most the last change instead of the whole list.
+ *
+ * `rename` replaces the target atomically when both names are in the same directory.
+ */
+internal fun writeAtomic(target: File, text: String) {
+    val staged = File(target.parentFile, target.name + ".tmp")
+    staged.writeText(text)
+    if (!staged.renameTo(target)) {
+        // A rename that cannot replace is not worth a lost write; fall back to the plain write.
+        target.writeText(text)
+        staged.delete()
     }
 }
 
