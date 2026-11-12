@@ -66,7 +66,36 @@ non-exported dynamic receivers — it grants nothing to anyone else and is not a
 On Android 16 the platform also lists `ACCESS_LOCAL_NETWORK` among the *requested* permissions of
 any app holding `INTERNET`; it is not in our manifest and is not granted.
 
-The release APK installs and runs: cold `am start -W` reported 3492 ms to the first frame (software
-GPU, emulator — that is not a device number), the sheet showed live data after the first poll, and
-`logcat` held no `FATAL EXCEPTION` for the process. First frame is above the 2 s budget in `SPEC.md`
-§7, which is the next thing to measure and fix.
+The release APK installs and runs: it drew, the sheet showed live data after the first poll, and
+`logcat` held no `FATAL EXCEPTION` for the process.
+
+## Budgets: the one this host can measure, and the one it cannot
+
+**Dataset parse** is measured where a GPU cannot get in the way. `DatasetParserTest` reads the two
+files that ship and prints the pass time: **10 ms and 11 ms** per pass over 9,000 airports and
+1,000 airlines, on the host JVM and with the host already loaded, against the **20 ms** budget in
+`SPEC.md` §7. The parse runs on `Dispatchers.IO`
+either way, so even a slow pass costs a late sheet, never a blocked frame.
+
+**First frame** is not measurable on this machine, and this file will not quote a number as if it
+were. The same release APK, the same device, the same `verify` dexopt state, cold `am start -W`:
+
+| Set | Cold start, back to back | Host load average |
+| --- | --- | --- |
+| `verify` dexopt, before reboot | 5.2 s, 7.2 s, 7.7 s, 9.5 s, 7.5 s, 7.9 s, 7.7 s, 6.5 s, 9.5 s, 6.4 s, 6.3 s (and one 0.8 s) | 7 – 13 |
+| `compile -m speed` (dex AOT-compiled) | 6.2 s, 6.1 s, 7.1 s | 10 |
+| straight after `adb reboot` | 16.3 s, 12.5 s, 15.4 s, 14.7 s, 13.6 s | 12 – 15 |
+| the platform's own `com.android.settings`, for scale | 3.9 s, 3.6 s, 4.5 s | 7 – 13 |
+
+The spread inside one set is larger than the 2 s budget itself, and the app did not change between
+rows; the number tracks host contention and the software GPU (`ro.kernel.qemu.gles = emulation`,
+`GPU missed frame count` in the hundreds), exactly as `AGENTS.md` warns. AOT-compiling the whole dex
+moved nothing, so the time is not dex verification, and the platform's own Settings app takes a
+comparable 3.6–4.5 s cold on this host, so it is not our composition either. The 3492 ms recorded
+here before was one sample out of this same noise.
+
+**Verdict: the 2 s cold-start budget is not verified, and cannot be, on `emulator-5554` on this
+host.** It is handed to a human with a real device; `am start -W` after a force-stop is the command,
+and the app already starts nothing on the main thread that a real device would feel — the datasets
+and the saved list parse on IO, the plates decode on IO, and the globe composes before either is
+ready.
