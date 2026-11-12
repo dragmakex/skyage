@@ -3,6 +3,7 @@ package com.skyage.app.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -226,13 +227,17 @@ fun Modifier.nightBackdrop(): Modifier = drawBehind {
 @Composable
 fun GlassScaffold(
     backdrop: Modifier = Modifier,
+    /** Anything printed on the page itself, layered under the content and inside the blur source. */
+    backdropContent: @Composable BoxScope.() -> Unit = {},
     topBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val hazeState = rememberHazeState()
     CompositionLocalProvider(LocalHazeState provides hazeState) {
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().nightBackdrop().then(backdrop).hazeSource(hazeState))
+            Box(Modifier.fillMaxSize().nightBackdrop().then(backdrop).hazeSource(hazeState)) {
+                backdropContent()
+            }
             Scaffold(containerColor = Color.Transparent, topBar = topBar, content = content)
         }
     }

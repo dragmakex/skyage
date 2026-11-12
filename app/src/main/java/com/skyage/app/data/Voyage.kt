@@ -3,6 +3,8 @@ package com.skyage.app.data
 import com.skyage.app.geo.distanceKm
 import java.time.Instant
 import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Locale
 
 /**
  * One flight the user has followed, logged with its route so it can be counted later.
@@ -70,6 +72,20 @@ internal fun tripsIn(
 ): List<Trip> = trips.filter {
     (year == null || tripYear(it.date, zone) == year) &&
         (month == null || tripMonth(it.date, zone) == month)
+}
+
+/** What the Voyage page's postmark reads: a destination and the day it was logged. */
+data class Postmark(val code: String, val date: String)
+
+/**
+ * The stamp for the page of trips currently shown: the newest destination in the log. A passport
+ * page is stamped as entries are added, so it names where the log ends rather than where it began.
+ */
+internal fun postmarkFor(trips: List<Trip>, zone: ZoneId = ZoneId.systemDefault()): Postmark? {
+    val newest = trips.maxByOrNull { it.date } ?: return null
+    val day = Instant.ofEpochMilli(newest.date).atZone(zone).toLocalDate()
+    val month = day.month.getDisplayName(TextStyle.SHORT, Locale.US).uppercase(Locale.US)
+    return Postmark(newest.destIata, "${day.dayOfMonth} $month ${day.year}")
 }
 
 /** An airport the user has been through, and how many of the selected trips touched it. */

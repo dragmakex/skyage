@@ -4,6 +4,7 @@ import com.skyage.app.data.Airport
 import com.skyage.app.data.Trip
 import com.skyage.app.data.decodeTrips
 import com.skyage.app.data.encodeTrips
+import com.skyage.app.data.postmarkFor
 import com.skyage.app.data.tripKey
 import com.skyage.app.data.tripMonths
 import com.skyage.app.data.tripYears
@@ -49,6 +50,22 @@ class VoyageTest {
         Trip(date(2026, 3, 9), "KL101", "KL", "LHR", "AMS"),
         Trip(date(2025, 11, 2), "UA200", "UA", "JFK", "LHR"),
     )
+
+    @Test
+    fun `the postmark names the newest trip in the selection`() {
+        val mark = postmarkFor(trips, zone)!!
+        assertEquals("AMS", mark.code)
+        assertEquals("9 MAR 2026", mark.date)
+        // The 2025 trip, on its own page, is stamped with its own day and destination.
+        val old = postmarkFor(tripsIn(trips, 2025, null, zone), zone)!!
+        assertEquals("LHR", old.code)
+        assertEquals("2 NOV 2025", old.date)
+    }
+
+    @Test
+    fun `an empty page carries no postmark`() {
+        assertEquals(null, postmarkFor(emptyList(), zone))
+    }
 
     @Test
     fun `trips round-trip through the store format`() {
