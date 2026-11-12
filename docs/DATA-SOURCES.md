@@ -10,6 +10,7 @@ No asset is extracted from another app.
 | Live aircraft positions | fetched at runtime from `https://opensky-network.org/api/states/all` | [OpenSky Network](https://opensky-network.org) | See their [terms](https://openskynetwork.org/about/terms-of-use) — commercial use needs a licence, research use requires a citation |
 | Airline marks | *not shipped* | — | Airline logos are trademarks; the UI shows the IATA code in a tile instead |
 | Globe plate | `app/src/main/assets/globe_plate.jpg` (2048×1024, 208 KB) | [NASA GIBS](https://gibs.earthdata.nasa.gov/) — Blue Marble Next Generation, the MODIS 500 m mosaic, equirectangular (EPSG:4326) tiles at level 3 | Public domain (NASA imagery, no copyright); credit **NASA EOSDIS GIBS / Blue Marble Next Generation**. The same file is warped onto the route map for its land/sea split — one plate, one licence |
+| Voyage page grain | `app/src/main/assets/passport_grain.jpg` (1024×600, 236 KB) | [ambientCG Paper001](https://ambientcg.com/view?id=Paper001), a scanned white paper — colour map only, stretched to full contrast by `tools/BuildPassport.java` and drawn at 6 % alpha | CC0 1.0 (ambientCG, Lennart Demes); no attribution required, credited here anyway |
 
 ## Regenerating the bundled datasets
 ```bash
@@ -46,6 +47,17 @@ java tools/BuildPlates.java     # writes app/src/main/assets/globe_plate.jpg
 
 It is left at 2048×1024 because the disc can be zoomed: at the default zoom the plate is decoded
 well above the drawn diameter, and past ~4× the disc goes soft rather than costing 30 MB of bitmap.
+
+## Regenerating the Voyage page grain
+
+```bash
+java tools/BuildPassport.java     # writes app/src/main/assets/passport_grain.jpg
+```
+
+It downloads the ambientCG scan into `tools/raw/ambientcg/` (gitignored) and maps the scan's grey
+onto a fixed mean and spread, so the fibres survive being drawn at 6 % over the navy backdrop. The
+map is per-pixel, which keeps the source tile tileable; `ui/Imagery.kt` repeats one tile with an
+`ImageShader` instead of shipping a plate the size of a screen.
 
 ## Attribution in the app
 

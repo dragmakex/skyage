@@ -220,17 +220,19 @@ fun Modifier.nightBackdrop(): Modifier = drawBehind {
 
 /**
  * Screen frame for the pages without a map: aurora backdrop as the haze source, then a transparent
- * Scaffold so every glass component on top refracts it.
+ * Scaffold so every glass component on top refracts it. [backdrop] draws into the same layer, so a
+ * page texture on it is behind the interface and is blurred by the glass like the aurora is.
  */
 @Composable
 fun GlassScaffold(
+    backdrop: Modifier = Modifier,
     topBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val hazeState = rememberHazeState()
     CompositionLocalProvider(LocalHazeState provides hazeState) {
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().nightBackdrop().hazeSource(hazeState))
+            Box(Modifier.fillMaxSize().nightBackdrop().then(backdrop).hazeSource(hazeState))
             Scaffold(containerColor = Color.Transparent, topBar = topBar, content = content)
         }
     }

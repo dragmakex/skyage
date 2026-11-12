@@ -66,7 +66,10 @@ fun VoyageScreen(
     val shown = remember(trips, year, selectedMonth) { tripsIn(trips, year, selectedMonth) }
     val stats = remember(shown, byCode) { voyageStats(shown) { byCode[it] } }
 
-    GlassScaffold(topBar = { GlassTopBar(title = "Voyage", onBack = onBack) }) { padding ->
+    GlassScaffold(
+        backdrop = Modifier.paperGrain(),
+        topBar = { GlassTopBar(title = "Voyage", onBack = onBack) },
+    ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
