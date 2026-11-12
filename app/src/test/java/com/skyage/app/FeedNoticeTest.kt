@@ -44,6 +44,19 @@ class FeedNoticeTest {
     }
 
     @Test
+    fun aSocketThePlatformAbortedIsStillTheConnection() {
+        // Seen on the emulator: a reset surface as `SocketException: Software caused connection
+        // abort`, which is our sentence to write, not the platform's to print.
+        val abort = java.net.SocketException("Software caused connection abort")
+        assertTrue(isConnectionFailure(abort))
+        assertEquals(
+            "Can't reach the live feed. Check your connection.",
+            feedNotice(abort).text,
+        )
+        assertTrue(isConnectionFailure(java.io.InterruptedIOException("timed out")))
+    }
+
+    @Test
     fun anEmptyServerMessageFallsBackToPlainWords() {
         val notice = feedNotice(IllegalStateException("  "))
         assertEquals("Live positions are unavailable right now.", notice.text)

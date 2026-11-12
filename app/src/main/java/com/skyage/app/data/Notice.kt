@@ -8,15 +8,20 @@ package com.skyage.app.data
 data class Notice(val text: String, val isError: Boolean = false)
 
 /**
- * Whether the feed was never reached at all. A DNS answer that fails mid-handoff, a timeout and a
- * refused connection are one thing to the user and one thing to a retry. A server that answered —
- * a rate limit, a bad gateway — is neither: it will say the same thing again, and asking costs a
- * credit, so the words and the retry both go through this one predicate rather than two lists.
+ * Whether the feed was never reached at all. A DNS answer that fails mid-handoff, a timeout, a
+ * refused connection and one the platform aborted are one thing to the user and one thing to a
+ * retry. A server that answered — a rate limit, a bad gateway — is neither: it will say the same
+ * thing again, and asking costs a credit, so the words and the retry both go through this one
+ * predicate rather than two lists.
+ *
+ * Matched by family, not by class: `ConnectException` is a `SocketException` and the platform's
+ * reset and abort messages arrive as the same, where listing `ConnectException` alone let
+ * "Software caused connection abort" through to the user as if it were the feed's own words.
  */
 internal fun isConnectionFailure(e: Exception): Boolean = when (e) {
-    is java.net.UnknownHostException,
-    is java.net.SocketTimeoutException,
-    is java.net.ConnectException,
+    is java.net.UnknownHostException,   // no DNS answer
+    is java.net.SocketException,        // refused, reset, aborted mid-connect
+    is java.io.InterruptedIOException,  // timed out
     -> true
     else -> false
 }
