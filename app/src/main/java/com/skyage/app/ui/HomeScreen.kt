@@ -117,7 +117,7 @@ fun HomeScreen(
                     // no live data, and it must be readable while the sheet still peeks. Once
                     // the sheet is expanded it covers this spot, so the list repeats it there.
                     if (sheetState.currentValue != SheetValue.Expanded) {
-                        state.message?.let { msg -> Banner(msg) }
+                        state.message?.let { notice -> Banner(notice.text) }
                     }
                 }
             }
@@ -228,7 +228,11 @@ private fun FlightsSheet(
 
         // Shown here too: the expanded sheet covers the pill row where the same message
         // normally appears, and the expanded sheet is exactly where a stale flight is read.
-        state.message?.let { msg -> Banner(msg, Modifier.padding(bottom = 12.dp)) }
+        state.message?.let { notice ->
+            // A dead feed is a state with its own quiet graphic; a refused save is just a sentence.
+            if (notice.isError) LostFeedMark(Modifier.padding(bottom = 10.dp))
+            Banner(notice.text, Modifier.padding(bottom = 12.dp))
+        }
 
         when {
             !state.ready -> Spacer(Modifier.fillMaxWidth().weight(1f))

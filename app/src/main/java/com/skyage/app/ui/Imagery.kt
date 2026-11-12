@@ -101,26 +101,47 @@ private const val EMPTY_MARK = "night_mark.png"
  */
 private const val EMPTY_MARK_ALPHA = 0.45f
 
-/**
- * A quiet horizon of city lights above an empty list: the earth the app is about, at the moment
- * nothing is followed yet. It is a real NASA plate (see `docs/DATA-SOURCES.md`), decoded on an IO
- * thread at no more than the size it is drawn, and it is decorative — TalkBack skips it.
- */
+private const val LOST_FEED_MARK = "night_world.png"
+
+/** Dimmer than the empty state on purpose: a warning is something to read past, not to look at. */
+private const val LOST_FEED_ALPHA = 0.35f
+
+/** One band of a real plate, decoded on an IO thread at no more than the size it is drawn. */
 @Composable
-fun EmptyMark(modifier: Modifier = Modifier, height: Dp = 120.dp) {
+private fun MarkBand(name: String, alpha: Float, height: Dp, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }.toInt()
         val heightPx = with(density) { height.toPx() }.toInt()
-        val plate = rememberPlate(EMPTY_MARK, widthPx, heightPx)
+        val plate = rememberPlate(name, widthPx, heightPx)
         if (plate != null) {
             Image(
                 bitmap = plate,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                alpha = EMPTY_MARK_ALPHA,
+                alpha = alpha,
                 modifier = Modifier.fillMaxWidth().height(height),
             )
         }
     }
+}
+
+/**
+ * A quiet horizon of city lights above an empty list: the earth the app is about, at the moment
+ * nothing is followed yet. It is a real NASA plate (see `docs/DATA-SOURCES.md`) and it is
+ * decorative — TalkBack skips it, because the sentence under it already says everything it means.
+ */
+@Composable
+fun EmptyMark(modifier: Modifier = Modifier, height: Dp = 120.dp) {
+    MarkBand(EMPTY_MARK, EMPTY_MARK_ALPHA, height, modifier)
+}
+
+/**
+ * The same plate at a wider window, for the one state where the app has nothing to report: the feed
+ * went quiet. It is not a picture of a failure, it is the lit world the app can no longer hear, so
+ * silence reads as lost reception rather than as a broken screen.
+ */
+@Composable
+fun LostFeedMark(modifier: Modifier = Modifier, height: Dp = 72.dp) {
+    MarkBand(LOST_FEED_MARK, LOST_FEED_ALPHA, height, modifier)
 }

@@ -55,9 +55,9 @@ rule — a keep rule that hides a real bug is worse than the bug.
 | Artefact | Size |
 | --- | --- |
 | `app-debug.apk` | 18.8 MB |
-| `app-release.apk` (R8 + resource shrinking) | 2.57 MB |
-| `app-release.aab` | 3.84 MB |
-| bundled imagery, inside the 2.57 MB | 629 KB (globe plate 208 KB + Voyage grain 236 KB + empty-state mark 185 KB, of a 3 MB budget) |
+| `app-release.apk` (R8 + resource shrinking) | 2.68 MB |
+| `app-release.aab` | 3.95 MB |
+| bundled imagery, inside the 2.68 MB | 732 KB (globe plate 208 KB + Voyage grain 236 KB + empty-state mark 185 KB + lost-feed mark 103 KB, of a 3 MB budget) |
 
 `apksigner verify` reports one signer, `CN=Skyage Upload, O=Skyage, C=DE`. The packaged manifest
 declares `INTERNET` and `ACCESS_NETWORK_STATE`, plus the signature-level

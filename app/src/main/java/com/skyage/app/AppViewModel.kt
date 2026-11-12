@@ -10,11 +10,13 @@ import com.skyage.app.data.FlightPhase
 import com.skyage.app.data.FlightStore
 import com.skyage.app.data.FlightView
 import com.skyage.app.data.LiveState
+import com.skyage.app.data.Notice
 import com.skyage.app.data.offRoute
 import com.skyage.app.data.OpenSkyClient
 import com.skyage.app.data.ParsedFlightNumber
 import com.skyage.app.data.TrackedFlight
 import com.skyage.app.data.Trip
+import com.skyage.app.data.feedNotice
 import com.skyage.app.data.tripKey
 import com.skyage.app.geo.crossTrackKm
 import com.skyage.app.geo.distanceKm
@@ -36,7 +38,7 @@ data class UiState(
     val views: List<FlightView> = emptyList(),
     val refreshing: Boolean = false,
     val lastUpdate: Long? = null,
-    val message: String? = null,
+    val message: Notice? = null,
     val airportQuery: String = "",
     val airportResults: List<Airport> = emptyList(),
     /** Every flight ever followed, for the voyage totals. */
@@ -105,13 +107,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update {
                     it.copy(
                         refreshing = false,
-                        message = when (e) {
-                            is java.net.UnknownHostException,
-                            is java.net.SocketTimeoutException,
-                            is java.net.ConnectException,
-                            -> "Can't reach the live feed. Check your connection."
-                            else -> e.message ?: "Live positions are unavailable right now."
-                        },
+                        message = feedNotice(e),
                         views = buildViews(),
                     )
                 }
@@ -149,7 +145,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun addFlight(parsed: ParsedFlightNumber, origin: Airport?, dest: Airport?): Boolean {
         val key = listOf(parsed.callsign, origin?.code ?: "", dest?.code ?: "").joinToString("|")
         if (tracked.any { it.key == key }) {
-            _state.update { it.copy(message = "${parsed.displayNumber} is already being followed.") }
+            _state.update {
+                it.copy(message = Notice("${parsed.displayNumber} is already being followed."))
+            }
             return false
         }
         val flight = TrackedFlight(

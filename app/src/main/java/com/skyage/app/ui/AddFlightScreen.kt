@@ -217,7 +217,7 @@ fun AddFlightScreen(
             Spacer(Modifier.height(24.dp))
 
             // A refused save is also answered here: the button would otherwise do nothing visible.
-            state.message?.let { msg -> Banner(msg, Modifier.padding(bottom = 12.dp)) }
+            state.message?.let { notice -> Banner(notice.text, Modifier.padding(bottom = 12.dp)) }
 
             GlassButton(
                 text = "Follow flight",

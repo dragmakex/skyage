@@ -10,18 +10,19 @@ import java.nio.file.Path;
 import javax.imageio.ImageIO;
 
 /**
- * Builds the quiet mark that sits under an empty state, from NASA GIBS: Earth at Night (2012, VIIRS,
- * Suomi NPP), the public-domain city-lights plate, in equirectangular (EPSG:4326) tiles.
+ * Builds the quiet marks that sit above an empty list and above a lost feed, from NASA GIBS: Earth at
+ * Night (2012, VIIRS, Suomi NPP), the public-domain city-lights plate, in equirectangular
+ * (EPSG:4326) tiles.
  *
  *     java tools/BuildMarks.java
  *
- * Tiles are cached in `tools/raw/gibs-night/` (gitignored) and the mark is written to
+ * Tiles are cached in `tools/raw/gibs-night/` (gitignored) and the marks are written to
  * `app/src/main/assets/`. Two things happen here that must not happen on a phone: the window is
  * cropped and scaled, and the fade at the top and bottom edges is baked into the alpha channel, so
- * the app only ever draws one decoded bitmap at [MARK_ALPHA] over the surface it sits on.
+ * the app only ever draws one decoded bitmap at a low alpha over the surface it sits on.
  *
  * The plate's own colour is dropped. The city lights are warm, and this app has exactly one accent;
- * the mark is mapped to a cool luminance so it never competes with the blue.
+ * the marks are mapped to a cool luminance so they never compete with the blue.
  */
 public final class BuildMarks {
 
@@ -33,14 +34,26 @@ public final class BuildMarks {
     private static final int ROWS = 5;
     private static final int TILE = 512;
 
-    /** The window: Europe, the Mediterranean and the Sahara edge — dense lights, readable small. */
-    private static final double WEST = -18.75;
-    private static final double EAST = 48.75;
-    private static final double SOUTH = 25.1;
-    private static final double NORTH = 58.9;
+    /**
+     * One band of the plate: the window it is cropped from, the size it is drawn at, and the gain the
+     * lights are read at. The gain is not taste: averaging a whole hemisphere of dots into 440 rows
+     * dims every one of them, so the wide band needs more contrast to read at the same weight.
+     */
+    private record Band(String file, double west, double east, double south, double north,
+                        int w, int h, double gain) {}
 
-    private static final int OUT_W = 1000;
-    private static final int OUT_H = 500;
+    /** Europe, the Mediterranean and the Sahara edge: dense lights, readable small. */
+    private static final Band EMPTY = new Band(
+        "night_mark.png", -18.75, 48.75, 25.1, 58.9, 1000, 500, 1.0);
+
+    /**
+     * The whole lit world. This is the feed failure, not a decoration: the network went quiet while
+     * every one of those cities is still there, which is why the band is the world and not a prop.
+     */
+    private static final Band LOST_FEED = new Band(
+        "night_world.png", -180, 180, -55, 78, 1200, 440, 2.2);
+
+    private static final Band[] BANDS = { EMPTY, LOST_FEED };
 
     /** How much of the source's dark floor is treated as black; the plate's sea is not quite zero. */
     private static final int FLOOR = 10;
@@ -50,17 +63,18 @@ public final class BuildMarks {
 
     public static void main(String[] args) throws Exception {
         Path raw = Path.of("tools/raw/gibs-night");
-        Path out = Path.of("app/src/main/assets/night_mark.png");
         Files.createDirectories(raw);
 
         BufferedImage mosaic = stitch(fetchTiles(raw));
-        BufferedImage window = crop(mosaic);
-        BufferedImage mark = fade(areaScale(window, OUT_W, OUT_H));
-        Files.createDirectories(out.getParent());
-        ImageIO.write(mark, "png", out.toFile());
-        System.out.printf(
-            "wrote %s  %dx%d  %d KB%n",
-            out, mark.getWidth(), mark.getHeight(), Files.size(out) / 1024);
+        for (Band band : BANDS) {
+            Path out = Path.of("app/src/main/assets").resolve(band.file());
+            BufferedImage mark = fade(areaScale(crop(mosaic, band), band.w(), band.h()), band.gain());
+            Files.createDirectories(out.getParent());
+            ImageIO.write(mark, "png", out.toFile());
+            System.out.printf(
+                "wrote %s  %dx%d  %d KB%n",
+                out, mark.getWidth(), mark.getHeight(), Files.size(out) / 1024);
+        }
     }
 
     private static BufferedImage[] fetchTiles(Path raw) throws IOException, InterruptedException {
@@ -105,11 +119,11 @@ public final class BuildMarks {
         return mosaic;
     }
 
-    private static BufferedImage crop(BufferedImage src) {
-        int x0 = (int) Math.round((WEST + 180) / 360 * src.getWidth());
-        int x1 = (int) Math.round((EAST + 180) / 360 * src.getWidth());
-        int y0 = (int) Math.round((90 - NORTH) / 180 * src.getHeight());
-        int y1 = (int) Math.round((90 - SOUTH) / 180 * src.getHeight());
+    private static BufferedImage crop(BufferedImage src, Band band) {
+        int x0 = (int) Math.round((band.west() + 180) / 360 * src.getWidth());
+        int x1 = (int) Math.round((band.east() + 180) / 360 * src.getWidth());
+        int y0 = (int) Math.round((90 - band.north()) / 180 * src.getHeight());
+        int y1 = (int) Math.round((90 - band.south()) / 180 * src.getHeight());
         return src.getSubimage(x0, y0, x1 - x0, y1 - y0);
     }
 
@@ -146,7 +160,7 @@ public final class BuildMarks {
      * alpha so the two long edges dissolve instead of ending on a rectangle. A photograph cropped
      * into a box reads as a picture; a band that fades reads as the surface it is drawn on.
      */
-    private static BufferedImage fade(BufferedImage src) {
+    private static BufferedImage fade(BufferedImage src, double gain) {
         int w = src.getWidth();
         int h = src.getHeight();
         BufferedImage dst = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
@@ -160,7 +174,8 @@ public final class BuildMarks {
                     + 0.7152 * ((c >> 8) & 0xFF)
                     + 0.0722 * (c & 0xFF);
                 double level = Math.min(1, Math.max(0, (lum - FLOOR) / (CEILING - FLOOR)));
-                level = Math.pow(level, 0.75);
+                level = Math.pow(level, 0.75) * gain;
+                level = Math.min(1, level);
                 // Posterised: the plate is a scatter of dots, and a few distinct levels cost a
                 // quarter of the file of a smooth ramp nobody can see at this opacity.
                 level = Math.round(level * LEVELS) / LEVELS;
