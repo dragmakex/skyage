@@ -63,8 +63,17 @@ rule — a keep rule that hides a real bug is worse than the bug.
 declares `INTERNET` and `ACCESS_NETWORK_STATE`, plus the signature-level
 `com.skyage.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` that `androidx.core` adds for its own
 non-exported dynamic receivers — it grants nothing to anyone else and is not a runtime permission.
-On Android 16 the platform also lists `ACCESS_LOCAL_NETWORK` among the *requested* permissions of
-any app holding `INTERNET`; it is not in our manifest and is not granted.
+On the emulator image measured here (Android 17, `sdk_gphone16k_arm64`, SDK 37) the platform also
+adds `android.permission.ACCESS_LOCAL_NETWORK` to the *requested* list and grants it without a
+dialog, because the app holds `INTERNET` and targets SDK 35 — the platform's compatibility grant,
+not something the app asks for. `dumpsys package com.skyage.app` shows it under both `requested
+permissions` and `runtime permissions: … granted=true`; the same entry is on GMS and Chrome on this
+image. It is still absent from the merged manifest
+(`app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml`
+lists only `INTERNET`, `ACCESS_NETWORK_STATE` and the androidx signature permission), so the hygiene
+claim in `SPEC.md` §7 holds as "declared by us: two", and the third is not ours to remove. An app
+targeting SDK 36+ would have to request it explicitly to reach a local network; this one only talks
+to a public host.
 
 The release APK installs and runs: it drew, the sheet showed live data after the first poll, and
 `logcat` held no `FATAL EXCEPTION` for the process.
