@@ -12,64 +12,72 @@ class FlightStore(context: Context) {
     private val seenFile = File(context.filesDir, "last-seen.dat")
     private val tripsFile = File(context.filesDir, "trips.dat")
 
-    fun load(): List<TrackedFlight> {
-        if (!file.exists()) return emptyList()
-        return runCatching {
-            val arr = JSONArray(file.readText())
-            (0 until arr.length()).map { i ->
-                val o = arr.getJSONObject(i)
-                TrackedFlight(
-                    key = o.getString("key"),
-                    number = o.getString("number"),
-                    callsign = o.getString("callsign"),
-                    airlineIata = o.optString("airlineIata"),
-                    airlineName = o.optString("airlineName"),
-                    originIata = o.optString("originIata").takeIf { it.isNotBlank() },
-                    destIata = o.optString("destIata").takeIf { it.isNotBlank() },
-                    addedAt = o.optLong("addedAt"),
-                )
-            }
-        }.getOrDefault(emptyList())
-    }
+    fun load(): List<TrackedFlight> = readOr(file, emptyList()) { decodeFlights(it) }
 
     fun save(flights: List<TrackedFlight>) {
-        val arr = JSONArray()
-        flights.forEach { f ->
-            arr.put(
-                JSONObject().apply {
-                    put("key", f.key)
-                    put("number", f.number)
-                    put("callsign", f.callsign)
-                    put("airlineIata", f.airlineIata)
-                    put("airlineName", f.airlineName)
-                    put("originIata", f.originIata ?: "")
-                    put("destIata", f.destIata ?: "")
-                    put("addedAt", f.addedAt)
-                }
-            )
-        }
-        runCatching { writeAtomic(file, arr.toString()) }
+        runCatching { writeAtomic(file, encodeFlights(flights)) }
     }
 
     /** Every flight ever followed, with its route: the raw material for the voyage totals. */
-    fun loadTrips(): List<Trip> {
-        if (!tripsFile.exists()) return emptyList()
-        return runCatching { decodeTrips(tripsFile.readText()) }.getOrDefault(emptyList())
-    }
+    fun loadTrips(): List<Trip> = readOr(tripsFile, emptyList()) { decodeTrips(it) }
 
     fun saveTrips(trips: List<Trip>) {
         runCatching { writeAtomic(tripsFile, encodeTrips(trips)) }
     }
 
     /** Where each followed callsign was when we last saw it, so a restart does not forget. */
-    fun loadSeen(): Map<String, LiveState> {
-        if (!seenFile.exists()) return emptyMap()
-        return runCatching { decodeSeen(seenFile.readText()) }.getOrDefault(emptyMap())
-    }
+    fun loadSeen(): Map<String, LiveState> = readOr(seenFile, emptyMap()) { decodeSeen(it) }
 
     fun saveSeen(seen: Map<String, LiveState>) {
         runCatching { writeAtomic(seenFile, encodeSeen(seen)) }
     }
+}
+
+/**
+ * Every store read goes through here: a file that is missing, unreadable, or written by another
+ * version costs the data in it and never the app. The existence check comes first so a fresh
+ * install does not pay an exception on every store, and so the IO read sits inside the guard.
+ */
+internal fun <T> readOr(file: File, empty: T, decode: (String) -> T): T {
+    if (!file.isFile) return empty
+    return runCatching { decode(file.readText()) }.getOrDefault(empty)
+}
+
+/** The followed list on disk, in the shape [encodeFlights] wrote. */
+internal fun decodeFlights(text: String): List<TrackedFlight> {
+    val arr = JSONArray(text)
+    return (0 until arr.length()).map { i ->
+        val o = arr.getJSONObject(i)
+        TrackedFlight(
+            key = o.getString("key"),
+            number = o.getString("number"),
+            callsign = o.getString("callsign"),
+            airlineIata = o.optString("airlineIata"),
+            airlineName = o.optString("airlineName"),
+            originIata = o.optString("originIata").takeIf { it.isNotBlank() },
+            destIata = o.optString("destIata").takeIf { it.isNotBlank() },
+            addedAt = o.optLong("addedAt"),
+        )
+    }
+}
+
+internal fun encodeFlights(flights: List<TrackedFlight>): String {
+    val arr = JSONArray()
+    flights.forEach { f ->
+        arr.put(
+            JSONObject().apply {
+                put("key", f.key)
+                put("number", f.number)
+                put("callsign", f.callsign)
+                put("airlineIata", f.airlineIata)
+                put("airlineName", f.airlineName)
+                put("originIata", f.originIata ?: "")
+                put("destIata", f.destIata ?: "")
+                put("addedAt", f.addedAt)
+            }
+        )
+    }
+    return arr.toString()
 }
 
 /**

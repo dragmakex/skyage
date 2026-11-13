@@ -12,7 +12,7 @@ from `emulator-5554` (Pixel_10, 1080×2424, density 420).
 | 2 | DNS failure | Same sentence and same state as no network: to the user it is one thing. One retry two seconds later, because an answer cached negative during a Wi-Fi/LTE handoff clears almost immediately. | `FeedNoticeTest.unreachableHostSendsTheUserToTheConnection` |
 | 3 | 429 / quota spent | The feed's own words (`Live feed limit reached. Try again later.`), never the connection sentence, and **no retry**: a second ask costs another credit and hears the same refusal. The poll interval backs off to 15 minutes once the remaining-credit header says the day is spent (5 minutes below 150, 1 minute above). | `FeedRefusalTest.aSpentQuotaNamesItselfAndStopsAskingSoOften` pins the 429 → sentence → 15-minute interval chain, `anyOtherBadStatusIsTheServersAndKeepsTheBudgetCount` that a 503 does not claim the budget, plus `FeedNoticeTest.aServerThatAnsweredKeepsItsOwnWords`, `aRefusedRequestIsNotWorthRetrying`, `PollIntervalTest.*` |
 | 4 | Malformed feed row | A truncated row is dropped; a null or wrongly typed field costs that field, not the aircraft, because losing a real fix over one bad column is worse than showing the columns that are known. | `FeedRowTest.aTruncatedRowIsSkippedRatherThanRead`, `aWronglyTypedFieldCostsThatFieldAndNotTheRow` |
-| 5 | Missing, corrupt or foreign file | Every store read is `runCatching` → empty: a flight list, a trip log or a seen-cache that will not parse costs the data in it and never the app. Writes go to a staged file and are renamed over the target, so a kill mid-write cannot truncate the followed list. | `SeenCacheTest.a truncated or foreign line is skipped, not fatal`, `VoyageTest.malformed lines are skipped, not fatal` / `a half written line at the end is dropped, not fatal`, `StoreWriteTest.*`. The JSON followed list has no test — see the gap note below. |
+| 5 | Missing, corrupt or foreign file | Every store read goes through one guard that returns the store's empty value: a flight list, a trip log or a seen-cache that is missing, unreadable or will not parse costs the data in it and never the app. Writes go to a staged file and are renamed over the target, so a kill mid-write cannot truncate the followed list. | `StoreReadTest.*` (the guard, for all three stores), `SeenCacheTest.a truncated or foreign line is skipped, not fatal`, `VoyageTest.malformed lines are skipped, not fatal` / `a half written line at the end is dropped, not fatal`, `StoreWriteTest.*`. The JSON *shape* of the followed list is not decoded in a test — see the gap note below. |
 | 6 | Clock skew | A fix stamped in the future is never described as today: it falls to the dated form (`on 7 Nov at 13:51Z`), so a skewed clock reads as an old fix instead of a fresh one. | `NoSignalCopyTest.a fix dated in the future is not claimed as today`, `a fix from yesterday says so`, `an older fix names the day` |
 | 7 | Aircraft with no position | The aircraft is kept (it can still be on its way) but reports no fix: no marker, no progress, no distance — and it is not written to the seen cache, so it cannot become a stale position later. | `FeedRowTest.anAircraftWithNoPositionIsKeptButReportsNoFix`, `SeenCacheTest.a flight with no position is not written`, `LiveStatsTest.aFixWithNothingReportedProducesNoCellsAtAll` |
 | 8 | On-ground aircraft | `ON GROUND` badge, and the two cells an on-ground aircraft cannot report (altitude, vertical rate) are absent rather than dashed; touching down at the destination is `LANDED`, on the ground elsewhere is not. | `LiveStatsTest.anOnGroundFixWithNoAltitudeShowsOnlyWhatItKnows`, `ArrivedTest.*`, `PhaseTest.*` |
@@ -20,10 +20,12 @@ from `emulator-5554` (Pixel_10, 1080×2424, density 420).
 
 ## Gaps, stated rather than hidden
 
-- **Row 5: a corrupt `flights.json` has no test.** `org.json` is a stub on the JVM test classpath
-  and adding the real jar would be a new dependency, so the fallback is only guarded by the
-  `runCatching` around it. It was seen working: a 0-byte `flights.json` on the emulator started the
-  app with an empty list and no crash.
+- **Row 5: the JSON *shape* of `flights.json` is not decoded in a test.** `org.json` is a stub on the
+  JVM test classpath and adding the real jar would be a new dependency. What the truncation and the
+  foreign field actually throw is therefore stood in for by a throwing decoder in `StoreReadTest`,
+  which pins the half that decides the outcome: a decode that throws — for any reason — yields the
+  empty store instead of a failed launch, and a missing file is not decoded at all. The seen-cache
+  and trip-log decoders, which are plain Kotlin, are driven with real malformed input instead.
 - **The bundled datasets are the other half of row 5, and they fail at build time instead.**
   `DatasetParserTest` parses the exact files that ship, so a truncated or foreign `airports.dat`
   cannot reach a device; if one did, `BundledData` would throw and the app would sit with an empty
