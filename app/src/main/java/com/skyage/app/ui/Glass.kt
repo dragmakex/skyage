@@ -46,6 +46,9 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -299,7 +302,12 @@ fun GlassTopBar(
     }
 }
 
-/** Round glass button for one icon — the floating action, back, refresh and delete controls. */
+/**
+ * Round glass button for one icon — the floating action, back, refresh and delete controls.
+ *
+ * The description belongs on the clickable node, not on the `Icon`: an accessibility service moves
+ * focus to what it can activate, and a name on the child leaves the button unnamed (WCAG 4.1.2).
+ */
 @Composable
 fun GlassIconButton(
     icon: ImageVector,
@@ -312,12 +320,13 @@ fun GlassIconButton(
         modifier = modifier
             .size(size)
             .liquidGlass(CircleShape, GlassMaterial.Clear, lift = 6.dp)
-            .clickable(onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = contentDescription,
+            contentDescription = null,
             tint = Sky.Label,
             modifier = Modifier.size(size * 0.48f),
         )

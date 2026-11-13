@@ -48,6 +48,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.skyage.app.UiState
 import com.skyage.app.data.Airport
@@ -160,10 +162,13 @@ private fun StatusPill(state: UiState, onRefresh: () -> Unit, modifier: Modifier
                 color = Sky.SecondaryLabel,
             )
         }
-        IconButton(onClick = onRefresh) {
+        IconButton(
+            onClick = onRefresh,
+            modifier = Modifier.semantics { contentDescription = "Refresh" },
+        ) {
             Icon(
                 Icons.Default.Refresh,
-                contentDescription = "Refresh",
+                contentDescription = null,
                 tint = if (state.refreshing) Sky.TertiaryLabel else Sky.SecondaryLabel,
             )
         }

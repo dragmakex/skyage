@@ -26,6 +26,11 @@ from `emulator-5554` (Pixel_10, 1080×2424, density 420).
   which pins the half that decides the outcome: a decode that throws — for any reason — yields the
   empty store instead of a failed launch, and a missing file is not decoded at all. The seen-cache
   and trip-log decoders, which are plain Kotlin, are driven with real malformed input instead.
+- **The two text fields on the follow form report no accessible name in the dump.** The caption
+  above each field is a static `Text`, and an `EditText` node with neither `text` nor `content-desc`
+  is announced as an unlabelled edit box. The icon controls were fixed this pass; a field is not the
+  same problem, because a `contentDescription` on an editable node can replace the value TalkBack
+  reads back to the user, and this host cannot hear TalkBack. Named here instead of guessed at.
 - **The bundled datasets are the other half of row 5, and they fail at build time instead.**
   `DatasetParserTest` parses the exact files that ship, so a truncated or foreign `airports.dat`
   cannot reach a device; if one did, `BundledData` would throw and the app would sit with an empty
@@ -47,9 +52,13 @@ Sizes and timings live in `docs/RELEASE.md`; these are the accessibility checks 
   126 × 126 px clickable node (48 dp) with the 24 dp icon inside it, and the sheet's `Voyage` and
   `Follow a flight` buttons likewise (e.g. `[775,2251][901,2377]`).
 - **Content descriptions**: every icon-only control has one (`Back`, `Refresh`, `Voyage`,
-  `Follow a flight`, `Stop following`). In the dump the description sits on the icon node inside
-  each clickable node rather than on it, so what TalkBack actually announces — and in what order —
-  was not driven here. That needs a human with TalkBack on.
+  `Follow a flight`, `Stop following`), and it now sits on the node a screen reader moves focus to
+  rather than on the `Icon` inside it — an unnamed clickable node is WCAG 4.1.2 no matter what its
+  child says. Measured from the dump on the release build: on the home screen all three clickable
+  nodes report their own `content-desc` (`Refresh` `[892,190][1018,316]`, `Voyage`
+  `[775,2251][901,2377]`, `Follow a flight` `[912,2251][1038,2377]`), each 126 × 126 px = 48 dp at
+  density 420; on the follow form `Back` and `Close` report theirs on the 48 dp node too. What
+  TalkBack actually says, and in what order, is still not driven here — that needs a human.
 - **TalkBack order** on the detail screen follows the composition order — verdict badge, route,
   progress, live stats, then the explanation. Not driven with TalkBack itself: that needs a human.
 - **Contrast** was sampled from screenshots inside our own window, cross-checked against the node
