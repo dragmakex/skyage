@@ -31,6 +31,11 @@ from `emulator-5554` (Pixel_10, 1080×2424, density 420).
   is announced as an unlabelled edit box. The icon controls were fixed this pass; a field is not the
   same problem, because a `contentDescription` on an editable node can replace the value TalkBack
   reads back to the user, and this host cannot hear TalkBack. Named here instead of guessed at.
+  Tried and reverted, so the next pass does not repeat it: `Modifier.semantics { contentDescription
+  = label }` on the `BasicTextField` — and on the `OutlinedTextField` before it — does not land on
+  the editable node. The dump shows the `EditText` with `content-desc=""` and a same-bounds `View`
+  *inside it* carrying `Flight number`, which names nothing a screen reader focuses. What actually
+  labels a Compose text field needs a TalkBack run, not another guess.
 - **The bundled datasets are the other half of row 5, and they fail at build time instead.**
   `DatasetParserTest` parses the exact files that ship, so a truncated or foreign `airports.dat`
   cannot reach a device; if one did, `BundledData` would throw and the app would sit with an empty
@@ -61,6 +66,12 @@ Sizes and timings live in `docs/RELEASE.md`; these are the accessibility checks 
   TalkBack actually says, and in what order, is still not driven here — that needs a human.
 - **TalkBack order** on the detail screen follows the composition order — verdict badge, route,
   progress, live stats, then the explanation. Not driven with TalkBack itself: that needs a human.
+- **Process death restores the followed list.** Followed `UA123` through the form on
+  `emulator-5554`, then `am force-stop com.skyage.app` (pid 27265 gone) and a cold `am start`
+  (new pid 29479, so no process state survived). The sheet came back with `1 tracked` and the row
+  `NO SIGNAL / UA / UA123 / United Airlines / Route unknown`, decoded from `files/flights.json`.
+  `am kill` is not the command for this: it leaves a package alone while its task still holds the
+  activity, so the pid never changed and nothing was proved. The flight was unfollowed afterwards.
 - **Contrast** was sampled from screenshots inside our own window, cross-checked against the node
   bounds from the dump, and re-derived from the colour alphas independently. The two grey label
   roles failed AA and were raised: secondary 4.04:1 → 5.20:1 over the globe and 4.15:1 → 5.23:1
