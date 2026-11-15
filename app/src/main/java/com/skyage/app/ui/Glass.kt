@@ -17,13 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -363,9 +364,13 @@ fun GlassButton(
 }
 
 /**
- * Text field with the glass body and no Material box stroke: the rim is the border. The caption sits
- * above the field instead of inside it, because Material's floating label jumps 80 px up and shrinks
- * the moment the field takes focus, which reads as the layout shoving itself around.
+ * Text field with the glass body and no Material box stroke: the rim is the border.
+ *
+ * The caption is drawn by the field's own decoration instead of beside it, so it ends up inside the
+ * editable node's accessibility subtree — the same place Material puts the label it announces. As a
+ * sibling it named nothing: a node outside a text field cannot label it. It stays visually above the
+ * rim, because Material's floating label jumps up and shrinks on focus, which reads as the layout
+ * shoving itself around.
  */
 @Composable
 fun GlassTextField(
@@ -380,46 +385,48 @@ fun GlassTextField(
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(18.dp)
-    Column(modifier) {
-        Text(
-            text = label.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = if (isError) Sky.Alert else Sky.TertiaryLabel,
-            modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
-        )
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            placeholder = placeholder?.let { { Text(it) } },
-            singleLine = singleLine,
-            isError = isError,
-            keyboardOptions = keyboardOptions,
-            trailingIcon = trailingIcon,
-            shape = shape,
-            modifier = Modifier
-                .fillMaxWidth()
-                .liquidGlass(
-                    shape = shape,
-                    material = GlassMaterial.Clear,
-                    tint = if (isError) Sky.Alert.copy(alpha = 0.16f) else null,
-                    lift = 4.dp,
-                ),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                errorContainerColor = Color.Transparent,
-                focusedBorderColor = Color.Transparent,
-                unfocusedBorderColor = Color.Transparent,
-                errorBorderColor = Color.Transparent,
-                focusedTextColor = Sky.Label,
-                unfocusedTextColor = Sky.Label,
-                errorTextColor = Sky.Label,
-                focusedPlaceholderColor = Sky.TertiaryLabel,
-                unfocusedPlaceholderColor = Sky.TertiaryLabel,
-                focusedTrailingIconColor = Sky.SecondaryLabel,
-                unfocusedTrailingIconColor = Sky.SecondaryLabel,
-                cursorColor = Sky.Accent,
-            ),
-        )
-    }
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = Sky.Label),
+        singleLine = singleLine,
+        keyboardOptions = keyboardOptions,
+        cursorBrush = SolidColor(Sky.Accent),
+        decorationBox = { field ->
+            Column {
+                Text(
+                    text = label.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isError) Sky.Alert else Sky.TertiaryLabel,
+                    modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .liquidGlass(
+                            shape = shape,
+                            material = GlassMaterial.Clear,
+                            tint = if (isError) Sky.Alert.copy(alpha = 0.16f) else null,
+                            lift = 4.dp,
+                        )
+                        .padding(start = 16.dp, end = if (trailingIcon == null) 16.dp else 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        if (value.isEmpty() && placeholder != null) {
+                            Text(
+                                text = placeholder,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = Sky.TertiaryLabel,
+                            )
+                        }
+                        field()
+                    }
+                    trailingIcon?.invoke()
+                }
+            }
+        },
+    )
 }
