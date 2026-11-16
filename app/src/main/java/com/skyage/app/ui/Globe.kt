@@ -1,5 +1,6 @@
 package com.skyage.app.ui
 
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -10,11 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -34,7 +33,6 @@ import com.skyage.app.geo.interpolateGreatCircle
 import com.skyage.app.geo.progressAlongRoute
 import com.skyage.app.ui.theme.Sky
 import kotlin.math.atan2
-import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -45,10 +43,6 @@ private val NightSky = Sky.Night
  * while the disc still belongs to the app's night palette.
  */
 private const val PLATE_ALPHA = 0.42f
-
-/** 128x64 cells is a 2.8 degree quad: below the visible error of the disc, and one draw call. */
-private const val PLATE_COLS = 128
-private const val PLATE_ROWS = 64
 
 /** The globe fits the narrow side of the screen, so the whole disc is always on screen at min zoom. */
 private fun globeRadius(widthPx: Float, heightPx: Float, zoom: Float): Float =
@@ -74,11 +68,19 @@ fun FlightGlobe(
     val dust = remember(airports) { GlobeDust(airports.size) }
     val labelPx = with(LocalDensity.current) { 11.sp.toPx() }
     val labels = remember(labelPx) { GlobeLabels(labelPx) }
-    val mesh = remember { GlobeMesh(PLATE_COLS, PLATE_ROWS) }
     // Twice the disc, so a drag to the default zoom stays sharp on any screen without decoding
     // more than the plate actually holds.
     val window = LocalWindowInfo.current.containerSize
     val plate = rememberPlate("globe_plate.jpg", window.width * 2, window.height)
+    val plateShader = remember(plate) {
+        // Below Android 13 there is no AGSL, and the mesh that used to stand in for it smeared the
+        // far side of the plate across the disc. Those devices get the plain ocean gradient.
+        if (plate != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            PlateShader(plate, PLATE_ALPHA)
+        } else {
+            null
+        }
+    }
 
     Canvas(
         modifier = modifier
@@ -111,7 +113,7 @@ fun FlightGlobe(
         val globe = GlobeView(cam.lonDeg, cam.latDeg)
 
         drawAtmosphere(centre, radius)
-        plate?.let { drawPlate(it, globe, centre, radius, mesh) }
+        plateShader?.draw(this, centre, radius, cam.lonDeg, cam.latDeg)
         drawGraticule(globe, centre, radius)
         drawAirportDust(airports, globe, centre, radius, dust)
         // Dims the far half of the disc after the grid: it is what makes the rim read as a curve.
@@ -156,65 +158,6 @@ private fun DrawScope.drawAurora() {
         ),
         radius = blue,
         center = Offset(size.width * 0.9f, size.height * 0.46f),
-    )
-}
-
-/**
- * The plate's reusable buffers: one vertex array and one paint, both rewritten every draw. Compose
- * has no mesh draw, so this goes through `drawBitmapMesh` — one native call for the whole disc.
- */
-private class GlobeMesh(val cols: Int, val rows: Int) {
-    val verts = FloatArray((cols + 1) * (rows + 1) * 2)
-    val scratch = DoubleArray(2)
-    val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG).apply {
-        alpha = (PLATE_ALPHA * 255).roundToInt()
-    }
-}
-
-/**
- * Warps the equirectangular plate onto the sphere, cell by cell. A vertex behind the limb is pulled
- * out to the rim, which collapses its cells along the edge where the limb shade hides them — the
- * alternative is a full 360x180 texture smeared across the front of the disc.
- *
- * shortcut: one world plate, so the disc goes soft past roughly 4x zoom; upgrade to tiles if deep
- * zoom ever matters more than a single decode.
- */
-private fun DrawScope.drawPlate(
-    plate: ImageBitmap,
-    globe: GlobeView,
-    centre: Offset,
-    radius: Float,
-    mesh: GlobeMesh,
-) {
-    val scratch = mesh.scratch
-    var i = 0
-    for (row in 0..mesh.rows) {
-        val lat = 90.0 - 180.0 * row / mesh.rows
-        for (col in 0..mesh.cols) {
-            val lon = -180.0 + 360.0 * col / mesh.cols
-            val depth = globe.project(lat, lon, scratch)
-            var x = scratch[0]
-            var y = scratch[1]
-            if (depth <= 0.0) {
-                val len = hypot(x, y)
-                if (len > 1e-9) {
-                    x /= len
-                    y /= len
-                }
-            }
-            mesh.verts[i++] = centre.x + x.toFloat() * radius
-            mesh.verts[i++] = centre.y - y.toFloat() * radius
-        }
-    }
-    drawContext.canvas.nativeCanvas.drawBitmapMesh(
-        plate.asAndroidBitmap(),
-        mesh.cols,
-        mesh.rows,
-        mesh.verts,
-        0,
-        null,
-        0,
-        mesh.paint,
     )
 }
 

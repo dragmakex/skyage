@@ -38,6 +38,33 @@ data class GlobeCamera(
 }
 
 /**
+ * Which point of the near hemisphere sits at a disc offset, the inverse of [GlobeView.project].
+ *
+ * Drawing the plate needs this direction rather than the forward one: forward mapping has to send
+ * the far hemisphere somewhere, and wherever it goes it lands on top of the near side as stretched
+ * bands. Inverting per pixel can only ever produce near-side surface.
+ *
+ * [out] receives latitude then longitude in degrees. Returns false outside the disc.
+ */
+internal fun inverseOrtho(
+    nx: Double,
+    ny: Double,
+    lonDeg: Double,
+    latDeg: Double,
+    out: DoubleArray,
+): Boolean {
+    val z2 = 1.0 - nx * nx - ny * ny
+    if (z2 <= 0.0) return false
+    val z = Math.sqrt(z2)
+    val sinLat0 = Math.sin(Math.toRadians(latDeg))
+    val cosLat0 = Math.cos(Math.toRadians(latDeg))
+    val sinLat = (ny * cosLat0 + z * sinLat0).coerceIn(-1.0, 1.0)
+    out[0] = Math.toDegrees(Math.asin(sinLat))
+    out[1] = normalizeLon(Math.toDegrees(Math.toRadians(lonDeg) + Math.atan2(nx, z * cosLat0 - ny * sinLat0)))
+    return true
+}
+
+/**
  * Orthographic projection of the unit sphere seen from (latDeg, lonDeg): the visible half is what
  * an astronaut would see, the rest is behind the limb.
  */
