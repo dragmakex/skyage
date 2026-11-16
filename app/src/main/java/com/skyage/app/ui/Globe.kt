@@ -162,18 +162,19 @@ private fun DrawScope.drawAurora() {
 }
 
 private fun DrawScope.drawAtmosphere(centre: Offset, radius: Float) {
-    // Thin halo just outside the limb.
+    // Thin halo just outside the limb. It is a hint that the air continues past the edge, not a
+    // lamp: any brighter and it reads as a ring drawn round the globe.
     drawCircle(
         brush = Brush.radialGradient(
             colorStops = arrayOf(
-                0.78f to Color.Transparent,
-                0.90f to Color(0x3D2E6BE6),
+                0.84f to Color.Transparent,
+                0.94f to Color(0x172E6BE6),
                 1f to Color.Transparent,
             ),
             center = centre,
-            radius = radius * 1.16f,
+            radius = radius * 1.10f,
         ),
-        radius = radius * 1.16f,
+        radius = radius * 1.10f,
         center = centre,
     )
     // Ocean: lit from the upper left, falling off to the night side at the rim.
@@ -190,7 +191,7 @@ private fun DrawScope.drawAtmosphere(centre: Offset, radius: Float) {
         radius = radius,
         center = centre,
     )
-    drawCircle(Color(0x594C8DFF), radius = radius, center = centre, style = Stroke(1.5f))
+    drawCircle(Color(0x334C8DFF), radius = radius, center = centre, style = Stroke(1f))
 }
 
 private fun DrawScope.drawLimbShade(centre: Offset, radius: Float) {
