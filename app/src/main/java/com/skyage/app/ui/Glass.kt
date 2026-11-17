@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -279,7 +280,7 @@ fun GlassPanel(
  */
 @Composable
 fun GlassTopBar(
-    title: String,
+    title: String?,
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -297,15 +298,19 @@ fun GlassTopBar(
             onClick = onBack,
             size = 44.dp,
         )
-        Text(
-            text = title.uppercase(),
-            // Smaller than MarkTitle so the longest title we ship stays on one line beside the
-            // back button and the actions.
-            style = MarkTitle.copy(fontSize = 16.sp, letterSpacing = 2.2.sp),
-            color = Sky.Label,
-            maxLines = 1,
-            modifier = Modifier.weight(1f).padding(start = 14.dp),
-        )
+        if (title != null) {
+            Text(
+                text = title.uppercase(),
+                // Smaller than MarkTitle so the longest title we ship stays on one line beside the
+                // back button and the actions.
+                style = MarkTitle.copy(fontSize = 16.sp, letterSpacing = 2.2.sp),
+                color = Sky.Label,
+                maxLines = 1,
+                modifier = Modifier.weight(1f).padding(start = 14.dp),
+            )
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -71,7 +71,8 @@ fun VoyageScreen(
     val perYear = remember(trips) { tripsByYear(trips) }
     GlassScaffold(
         backdrop = Modifier.paperGrain(),
-        topBar = { GlassTopBar(title = "Voyage", onBack = onBack) },
+        // The page prints its own name; a second one in the bar would be the same word twice.
+        topBar = { GlassTopBar(title = null, onBack = onBack) },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -107,7 +108,7 @@ fun VoyageScreen(
                 }
             }
 
-            item { PassportPage(stats, perYear) }
+            item { PassportPage(stats, perYear, trips, airports) }
 
             item {
                 // The log only knows the day a flight was added, and it says so rather than
