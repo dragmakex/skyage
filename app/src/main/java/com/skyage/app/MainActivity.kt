@@ -5,6 +5,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,6 +28,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.skyage.app.ui.AddFlightScreen
 import com.skyage.app.ui.FlightDetailScreen
 import com.skyage.app.ui.HomeScreen
+import com.skyage.app.ui.LaunchReveal
 import com.skyage.app.ui.VoyageScreen
 import com.skyage.app.ui.theme.SkyageTheme
 import kotlinx.coroutines.delay
@@ -32,7 +40,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             SkyageTheme {
                 val vm: AppViewModel = viewModel()
-                SkyageRoot(vm)
+                LaunchReveal { SkyageRoot(vm) }
             }
         }
     }
@@ -90,50 +98,68 @@ private fun SkyageRoot(vm: AppViewModel) {
 
     BackHandler(enabled = screen != Screen.Home) { screen = Screen.Home }
 
-    when (val current = screen) {
-        Screen.Home -> HomeScreen(
-            state = state,
-            airports = vm.allAirports(),
-            onAdd = { screen = Screen.Add },
-            onOpen = { key -> screen = Screen.Detail(key) },
-            onVoyage = { screen = Screen.Voyage },
-            onRefresh = { vm.refresh(force = true) },
-        )
+    // One transition for every screen in the app: a screen opened from Home rises while Home sinks
+    // a little behind it, and going back reverses the pair, so the direction always reads as where
+    // the user went rather than as a page swap.
+    AnimatedContent(
+        targetState = screen,
+        transitionSpec = {
+            val depth = when {
+                initialState is Screen.Home -> 1
+                targetState is Screen.Home -> -1
+                else -> 0
+            }
+            val enter = fadeIn(tween(240)) + slideInVertically(tween(300)) { it / 14 * depth }
+            val exit = fadeOut(tween(160)) + slideOutVertically(tween(240)) { -it / 22 * depth }
+            enter togetherWith exit
+        },
+        label = "screen",
+    ) { current ->
+        when (current) {
+            Screen.Home -> HomeScreen(
+                state = state,
+                airports = vm.allAirports(),
+                onAdd = { screen = Screen.Add },
+                onOpen = { key -> screen = Screen.Detail(key) },
+                onVoyage = { screen = Screen.Voyage },
+                onRefresh = { vm.refresh(force = true) },
+            )
 
-        Screen.Voyage -> VoyageScreen(
-            trips = state.trips,
-            airports = vm.allAirports(),
-            onBack = { screen = Screen.Home },
-        )
+            Screen.Voyage -> VoyageScreen(
+                trips = state.trips,
+                airports = vm.allAirports(),
+                onBack = { screen = Screen.Home },
+            )
 
-        Screen.Add -> AddFlightScreen(
-            state = state,
-            onBack = { screen = Screen.Home },
-            onSearchAirports = { vm.searchAirports(it) },
-            onResolve = { vm.resolve(it) },
-            onSave = { parsed, origin, dest ->
-                val ok = vm.addFlight(parsed, origin, dest)
-                if (ok) vm.refresh(force = true)
-                ok
-            },
-            onDismissMessage = { vm.dismissMessage() },
-        )
+            Screen.Add -> AddFlightScreen(
+                state = state,
+                onBack = { screen = Screen.Home },
+                onSearchAirports = { vm.searchAirports(it) },
+                onResolve = { vm.resolve(it) },
+                onSave = { parsed, origin, dest ->
+                    val ok = vm.addFlight(parsed, origin, dest)
+                    if (ok) vm.refresh(force = true)
+                    ok
+                },
+                onDismissMessage = { vm.dismissMessage() },
+            )
 
-        is Screen.Detail -> {
-            val view = vm.viewFor(current.key)
-            if (view == null) {
-                screen = Screen.Home
-            } else {
-                FlightDetailScreen(
-                    view = view,
-                    airports = vm.allAirports(),
-                    onBack = { screen = Screen.Home },
-                    onRefresh = { vm.refresh(force = true) },
-                    onDelete = {
-                        vm.removeFlight(current.key)
-                        screen = Screen.Home
-                    },
-                )
+            is Screen.Detail -> {
+                val view = vm.viewFor(current.key)
+                if (view == null) {
+                    screen = Screen.Home
+                } else {
+                    FlightDetailScreen(
+                        view = view,
+                        airports = vm.allAirports(),
+                        onBack = { screen = Screen.Home },
+                        onRefresh = { vm.refresh(force = true) },
+                        onDelete = {
+                            vm.removeFlight(current.key)
+                            screen = Screen.Home
+                        },
+                    )
+                }
             }
         }
     }
