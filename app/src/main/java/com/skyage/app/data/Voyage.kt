@@ -74,20 +74,6 @@ internal fun tripsIn(
         (month == null || tripMonth(it.date, zone) == month)
 }
 
-/** What the Voyage page's postmark reads: a destination and the day it was logged. */
-data class Postmark(val code: String, val date: String)
-
-/**
- * The stamp for the page of trips currently shown: the newest destination in the log. A passport
- * page is stamped as entries are added, so it names where the log ends rather than where it began.
- */
-internal fun postmarkFor(trips: List<Trip>, zone: ZoneId = ZoneId.systemDefault()): Postmark? {
-    val newest = trips.maxByOrNull { it.date } ?: return null
-    val day = Instant.ofEpochMilli(newest.date).atZone(zone).toLocalDate()
-    val month = day.month.getDisplayName(TextStyle.SHORT, Locale.US).uppercase(Locale.US)
-    return Postmark(newest.destIata, "${day.dayOfMonth} $month ${day.year}")
-}
-
 /** An airport the user has been through, and how many of the selected trips touched it. */
 data class AirportVisit(val code: String, val city: String, val country: String, val visits: Int)
 

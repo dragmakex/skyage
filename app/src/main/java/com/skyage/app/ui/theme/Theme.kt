@@ -45,11 +45,6 @@ object Sky {
     val FinePrint = Color(0xCCA9BEE0)
     val Fill = Color(0x142E5AA8)
 
-    /**
-     * The Voyage page's postmark: the secondary blue at a third of its strength, because a stamp on
-     * a passport page is ink that has soaked in, not a label competing with the entries beside it.
-     */
-    val StampInk = Color(0x4DA9BEE0)
 
     /** The single accent: anything interactive, in progress, or "live". */
     val Accent = Color(0xFF3E7BFA)

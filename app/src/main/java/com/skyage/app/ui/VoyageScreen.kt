@@ -29,9 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.skyage.app.data.Airport
-import com.skyage.app.data.Postmark
 import com.skyage.app.data.Trip
-import com.skyage.app.data.postmarkFor
 import com.skyage.app.data.tripMonths
 import com.skyage.app.data.tripYears
 import com.skyage.app.data.tripsIn
@@ -67,19 +65,8 @@ fun VoyageScreen(
 
     val shown = remember(trips, year, selectedMonth) { tripsIn(trips, year, selectedMonth) }
     val stats = remember(shown, byCode) { voyageStats(shown) { byCode[it] } }
-    // The page's stamp names the newest trip in the selection, so filtering restamps the page.
-    val postmark: Postmark? = remember(shown) { postmarkFor(shown) }
-
     GlassScaffold(
         backdrop = Modifier.paperGrain(),
-        backdropContent = {
-            if (postmark != null) {
-                PagePostmark(
-                    postmark,
-                    Modifier.align(Alignment.BottomEnd).padding(20.dp),
-                )
-            }
-        },
         topBar = { GlassTopBar(title = "Voyage", onBack = onBack) },
     ) { padding ->
         LazyColumn(
