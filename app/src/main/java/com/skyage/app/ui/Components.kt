@@ -165,3 +165,21 @@ fun CenteredMessage(title: String, body: String, modifier: Modifier = Modifier) 
         )
     }
 }
+
+/**
+ * The one line the licences require. It is not a feature bullet and it does not belong on the home
+ * screen: it sits at the foot of the Voyage log, which is the page someone opens to look at the
+ * record, and it is the smallest type in the product. OpenSky's data is CC BY-SA 4.0, which
+ * requires visible attribution; the NASA plates ask to be credited.
+ */
+@Composable
+internal fun DataCredit(modifier: Modifier = Modifier) {
+    Text(
+        text = "Live data: OpenSky Network, CC BY-SA 4.0 · Imagery: NASA EOSDIS GIBS · " +
+            "Airports: OurAirports · Airlines: Wikidata",
+        style = MaterialTheme.typography.labelSmall,
+        // FinePrint, not SecondaryLabel: a licence line under 4.5:1 is not an attribution.
+        color = Sky.FinePrint,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 14.dp),
+    )
+}
