@@ -206,6 +206,10 @@ private fun FlightsSheet(
     onVoyage: () -> Unit,
 ) {
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // ready only means the saved flights came off the disk, which takes a few hundred ms. The wait
+    // the user actually sits through is the first snapshot, and lastUpdate records exactly that:
+    // until one lands, having flights to look for means the app is still looking.
+    val waiting = state.views.isNotEmpty() && state.lastUpdate == null
 
     GlassPanel(
         modifier = Modifier.fillMaxWidth().fillMaxHeight(0.94f),
@@ -240,7 +244,7 @@ private fun FlightsSheet(
                         color = Sky.SecondaryLabel,
                         modifier = Modifier.padding(top = 2.dp),
                     )
-                } else if (!state.ready) {
+                } else if (waiting) {
                     // The peek is all a cold start shows, so the wait has to be visible here — a
                     // radar that is actually sweeping, not a line of text claiming something is
                     // happening. It leaves with the first snapshot.
@@ -285,7 +289,7 @@ private fun FlightsSheet(
         when {
             // Nothing is on the globe yet because the first snapshot is still in the air. Say so
             // with the radar that is the whole idea of the app, and drop it the moment data lands.
-            !state.ready -> Column(
+            waiting -> Column(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
