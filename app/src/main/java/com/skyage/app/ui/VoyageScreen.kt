@@ -187,7 +187,6 @@ fun VoyageScreen(
                 }
             }
 
-            item { DataCredit() }
         }
     }
 }
