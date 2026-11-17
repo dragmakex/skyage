@@ -2,28 +2,46 @@ package com.skyage.app
 
 import com.skyage.app.ui.heardWhen
 import com.skyage.app.ui.noSignalCopy
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import java.util.TimeZone
 
 class NoSignalCopyTest {
+
+    private lateinit var original: TimeZone
+
+    /** The app speaks the phone's zone, so every test states the zone it is testing. */
+    @Before
+    fun pinZone() {
+        original = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    }
+
+    @After
+    fun restoreZone() {
+        TimeZone.setDefault(original)
+    }
 
     @Test
     fun `a fix short of the airport says how far short`() {
         // Grouping follows the device locale, so build the expectation the same way the app does.
         val distance = "%,d".format(2_300)
         assertEquals(
-            "Last heard at 12:21Z, $distance km from DEL. Nothing since: it may have landed " +
+            "Last heard at 12:21, $distance km from DEL. Nothing since: it may have landed " +
                 "elsewhere, or flown out of receiver coverage.",
-            noSignalCopy("at 12:21Z", 2_300.4, "DEL"),
+            noSignalCopy("at 12:21", 2_300.4, "DEL"),
         )
     }
 
     @Test
     fun `a fix with no usable distance still gives the time`() {
         assertEquals(
-            "Last heard at 12:21Z, and nothing since. It may have landed, or flown out of " +
+            "Last heard at 12:21, and nothing since. It may have landed, or flown out of " +
                 "receiver coverage.",
-            noSignalCopy("at 12:21Z", null, "DEL"),
+            noSignalCopy("at 12:21", null, "DEL"),
         )
     }
 
@@ -45,23 +63,42 @@ class NoSignalCopyTest {
 
     @Test
     fun `a fix from today gives the time alone`() {
-        assertEquals("at 13:51Z", heardWhen(utc(2026, 11, 10), now))
+        assertEquals("at 13:51", heardWhen(utc(2026, 11, 10), now))
     }
 
     @Test
     fun `a fix from yesterday says so`() {
-        assertEquals("yesterday at 13:51Z", heardWhen(utc(2026, 11, 9), now))
+        assertEquals("yesterday at 13:51", heardWhen(utc(2026, 11, 9), now))
     }
 
     @Test
     fun `an older fix names the day, in the device month names`() {
         val older = heardWhen(utc(2026, 11, 7), now)
-        org.junit.Assert.assertTrue(older, Regex("^on 7 \\S+ at 13:51Z$").matches(older))
+        org.junit.Assert.assertTrue(older, Regex("^on 7 \\S+ at 13:51$").matches(older))
     }
 
     @Test
     fun `a fix dated in the future is not claimed as today`() {
         val later = heardWhen(utc(2026, 11, 12), now)
-        org.junit.Assert.assertTrue(later, later.startsWith("on "))
+        assertTrue(later, later.startsWith("on "))
+    }
+
+    @Test
+    fun `the time is the phone's own, with no zone suffix`() {
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Amsterdam"))
+        // 13:51 UTC is 14:51 in Amsterdam on the same day; the stored instant does not move.
+        assertEquals("at 14:51", heardWhen(utc(2026, 11, 10), now))
+    }
+
+    @Test
+    fun `midnight is judged in the phone's zone, not in UTC`() {
+        // 22:30 UTC on the 10th is 23:30 in UTC but already the 11th in Tokyo: the fix is "today"
+        // for neither reader by accident — assert the day boundary follows the device.
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
+        val fixAt2230Utc = java.time.LocalDateTime.of(2026, 11, 10, 22, 30)
+            .toInstant(java.time.ZoneOffset.UTC).epochSecond
+        val nowAt2330Utc = java.time.LocalDateTime.of(2026, 11, 10, 23, 0)
+            .toInstant(java.time.ZoneOffset.UTC).toEpochMilli()
+        assertEquals("at 07:30", heardWhen(fixAt2230Utc, nowAt2330Utc))
     }
 }
