@@ -1,5 +1,7 @@
 package com.skyage.app.ui.passport
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +15,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +24,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skyage.app.ui.theme.Sky
+
+/** Long enough to see the bars arrive, short enough not to wait for them. */
+private const val GROW_MS = 640
 
 private val BAR_SHAPE = RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)
 
@@ -34,6 +41,13 @@ private val BAR_SHAPE = RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)
 fun YearBars(counts: List<Pair<Int, Int>>, modifier: Modifier = Modifier) {
     if (counts.size < 2) return
     val peak = counts.maxOf { it.second }.coerceAtLeast(1)
+    // Bars rise from the rule once, left to right, and stay up.
+    val grow = remember { Animatable(0f) }
+    LaunchedEffect(counts) {
+        grow.snapTo(0f)
+        grow.animateTo(1f, tween(GROW_MS))
+    }
+    val stagger = 0.06f
     Column(modifier.fillMaxWidth().padding(top = 14.dp)) {
         Text(
             text = "FLIGHTS BY YEAR",
@@ -47,6 +61,8 @@ fun YearBars(counts: List<Pair<Int, Int>>, modifier: Modifier = Modifier) {
         ) {
             counts.forEachIndexed { index, (_, count) ->
                 val fromEnd = counts.lastIndex - index
+                val rise = ((grow.value - index * stagger) / (1f - stagger * counts.lastIndex))
+                    .coerceIn(0f, 1f)
                 Box(
                     Modifier
                         .weight(1f)
@@ -57,7 +73,7 @@ fun YearBars(counts: List<Pair<Int, Int>>, modifier: Modifier = Modifier) {
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .fillMaxHeight(count.toFloat() / peak)
+                            .fillMaxHeight(count.toFloat() / peak * rise)
                             .clip(BAR_SHAPE)
                             .background(
                                 when (fromEnd) {
