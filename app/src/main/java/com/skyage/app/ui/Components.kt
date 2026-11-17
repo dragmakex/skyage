@@ -1,5 +1,8 @@
 package com.skyage.app.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,8 +102,12 @@ fun RouteHeader(
 
 /** Thin progress rail. Null renders an empty track. */
 @Composable
+/** The rail fills from the origin on arrival: the trip's length is read as the line draws itself. */
 fun ProgressRail(fraction: Double?, modifier: Modifier = Modifier) {
-    val f = (fraction ?: 0.0).coerceIn(0.0, 1.0).toFloat()
+    val target = (fraction ?: 0.0).coerceIn(0.0, 1.0).toFloat()
+    val fill = remember { Animatable(0f) }
+    LaunchedEffect(target) { fill.animateTo(target, tween(720, easing = LinearOutSlowInEasing)) }
+    val f = fill.value
     Box(
         modifier = modifier
             .fillMaxWidth()
