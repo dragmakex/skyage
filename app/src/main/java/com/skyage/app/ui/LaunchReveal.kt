@@ -72,10 +72,8 @@ private fun LaunchCurtain(onDone: () -> Unit) {
 
     LaunchedEffect(Unit) {
         launch { bloom.animateTo(1f, tween(520, easing = LinearOutSlowInEasing)) }
-        launch {
-            mark.animateTo(1f, tween(420, delayMillis = 170))
-            tracking.animateTo(3.2f, tween(760, delayMillis = 170, easing = LinearOutSlowInEasing))
-        }
+        launch { mark.animateTo(1f, tween(420, delayMillis = 170)) }
+        launch { tracking.animateTo(3.2f, tween(760, delayMillis = 170, easing = LinearOutSlowInEasing)) }
         launch { rule.animateTo(1f, tween(420, delayMillis = 430)) }
         delay(880)
         veil.animateTo(0f, tween(300))
