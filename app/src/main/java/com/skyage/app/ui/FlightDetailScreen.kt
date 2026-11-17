@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +21,8 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +49,11 @@ fun FlightDetailScreen(
     onRefresh: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    // The route draws itself when the card opens: filed line first, then the flown part along it.
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(view.flight.key) {
+        reveal.animateTo(1f, tween(760, delayMillis = 120, easing = LinearOutSlowInEasing))
+    }
     GlassScaffold(
         topBar = {
             GlassTopBar(
@@ -86,6 +96,7 @@ fun FlightDetailScreen(
                     .fillMaxWidth()
                     .height(mapHeight)
                     .clip(RoundedCornerShape(18.dp)),
+                reveal = reveal.value,
             )
 
             Spacer(Modifier.height(20.dp))

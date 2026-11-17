@@ -52,6 +52,7 @@ fun FlightMap(
     dest: Airport?,
     live: LiveState?,
     modifier: Modifier = Modifier,
+    reveal: Float = 1f,
 ) {
     val dust = remember(airports) { Dust(airports.size) }
     val mesh = remember { PlateMesh(PLATE_ROWS) }
@@ -92,13 +93,15 @@ fun FlightMap(
         drawAirportDust(airports, proj, dust)
 
         if (origin != null && dest != null) {
-            drawRoute(origin, dest, proj, if (onRoute) live else null)
+            drawRoute(origin, dest, proj, if (onRoute) live else null, reveal)
         }
 
         origin?.let { drawAirportMarker(it, proj, Sky.Label) }
         dest?.let { drawAirportMarker(it, proj, Sky.Accent) }
 
-        if (onRoute && lat != null && lon != null) drawAircraft(lon, lat, live.headingDeg, proj)
+        if (onRoute && lat != null && lon != null && reveal > 0.001f) {
+            drawAircraft(lon, lat, live.headingDeg, proj, reveal)
+        }
     }
 }
 
@@ -205,6 +208,7 @@ private fun DrawScope.drawRoute(
     dest: Airport,
     proj: Projection,
     live: LiveState?,
+    reveal: Float,
 ) {
     val samples = 96
     val pts = (0..samples).map { i ->
@@ -220,9 +224,11 @@ private fun DrawScope.drawRoute(
         }
     }
 
+    // The whole filed route ghosts in first, then the flown part is drawn along it: the card tells
+    // the story of the trip in the order the aircraft flew it.
     drawPath(
         buildPath(pts),
-        color = Color(0x66FFFFFF),
+        color = Color(0x66FFFFFF).copy(alpha = 0.4f * reveal),
         style = Stroke(
             width = 2.5f,
             cap = StrokeCap.Round,
@@ -236,8 +242,8 @@ private fun DrawScope.drawRoute(
         val progress = progressAlongRoute(
             origin.lat, origin.lon, dest.lat, dest.lon, liveLat, liveLon
         )
-        if (progress != null && progress > 0.001) {
-            val upTo = (progress * samples).roundToInt().coerceIn(1, samples)
+        if (progress != null && progress > 0.001 && reveal > 0.001f) {
+            val upTo = (progress * samples * reveal).roundToInt().coerceIn(1, samples)
             drawPath(
                 buildPath(pts.subList(0, upTo + 1)),
                 color = Sky.Accent,
@@ -263,10 +269,16 @@ private fun DrawScope.drawAirportMarker(airport: Airport, proj: Projection, colo
     drawContext.canvas.nativeCanvas.drawText(label, center.x, center.y - 14f, paint)
 }
 
-private fun DrawScope.drawAircraft(lon: Double, lat: Double, heading: Double?, proj: Projection) {
+private fun DrawScope.drawAircraft(
+    lon: Double,
+    lat: Double,
+    heading: Double?,
+    proj: Projection,
+    alpha: Float = 1f,
+) {
     val center = Offset(proj.x(lon), proj.y(lat))
-    drawCircle(Color(0x224C8DFF), radius = 26f, center = center)
-    drawCircle(Color(0x444C8DFF), radius = 16f, center = center)
+    drawCircle(Color(0x224C8DFF).copy(alpha = 0.13f * alpha), radius = 26f, center = center)
+    drawCircle(Color(0x444C8DFF).copy(alpha = 0.27f * alpha), radius = 16f, center = center)
 
     rotate(degrees = (heading ?: 0.0).toFloat(), pivot = center) {
         val plane = Path().apply {
@@ -276,7 +288,7 @@ private fun DrawScope.drawAircraft(lon: Double, lat: Double, heading: Double?, p
             lineTo(center.x - 7.5f, center.y + 9f)
             close()
         }
-        drawPath(plane, color = Sky.Label)
+        drawPath(plane, color = Sky.Label.copy(alpha = alpha))
     }
 }
 
