@@ -20,13 +20,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Luggage
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -47,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -162,6 +169,21 @@ private fun StatusPill(state: UiState, onRefresh: () -> Unit, modifier: Modifier
                 color = Sky.SecondaryLabel,
             )
         }
+        // The glyph turns only while a request is actually out, and the turning stops with it, so
+        // a still circle means the sheet is showing the newest snapshot the app has.
+        val spin = if (state.refreshing) {
+            rememberInfiniteTransition(label = "refresh").animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(1100, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart,
+                ),
+                label = "angle",
+            ).value
+        } else {
+            0f
+        }
         IconButton(
             onClick = onRefresh,
             modifier = Modifier.semantics { contentDescription = "Refresh" },
@@ -170,6 +192,7 @@ private fun StatusPill(state: UiState, onRefresh: () -> Unit, modifier: Modifier
                 Icons.Default.Refresh,
                 contentDescription = null,
                 tint = if (state.refreshing) Sky.TertiaryLabel else Sky.SecondaryLabel,
+                modifier = Modifier.graphicsLayer { rotationZ = spin },
             )
         }
     }
@@ -217,6 +240,22 @@ private fun FlightsSheet(
                         color = Sky.SecondaryLabel,
                         modifier = Modifier.padding(top = 2.dp),
                     )
+                } else if (!state.ready) {
+                    // The peek is all a cold start shows, so the wait has to be visible here — a
+                    // radar that is actually sweeping, not a line of text claiming something is
+                    // happening. It leaves with the first snapshot.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 2.dp),
+                    ) {
+                        RadarSweep(size = 14.dp)
+                        Text(
+                            text = "Looking for aircraft",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Sky.SecondaryLabel,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -244,7 +283,21 @@ private fun FlightsSheet(
         }
 
         when {
-            !state.ready -> Spacer(Modifier.fillMaxWidth().weight(1f))
+            // Nothing is on the globe yet because the first snapshot is still in the air. Say so
+            // with the radar that is the whole idea of the app, and drop it the moment data lands.
+            !state.ready -> Column(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                RadarSweep()
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    text = "Looking for aircraft",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Sky.SecondaryLabel,
+                )
+            }
 
             state.views.isEmpty() -> Column(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -263,8 +316,12 @@ private fun FlightsSheet(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(bottom = navBar + 24.dp),
             ) {
-                items(state.views, key = { it.flight.key }) { view ->
-                    FlightCard(view, onClick = { onOpen(view.flight.key) })
+                itemsIndexed(state.views, key = { _, view -> view.flight.key }) { index, view ->
+                    FlightCard(
+                        view = view,
+                        onClick = { onOpen(view.flight.key) },
+                        modifier = Modifier.appear(index),
+                    )
                 }
             }
         }
@@ -279,8 +336,12 @@ internal fun Banner(message: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun FlightCard(view: FlightView, onClick: () -> Unit) {
-    SurfaceCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+private fun FlightCard(
+    view: FlightView,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SurfaceCard(modifier = modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column {
             Row(
                 modifier = Modifier.fillMaxWidth(),
