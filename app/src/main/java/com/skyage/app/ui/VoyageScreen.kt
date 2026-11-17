@@ -32,8 +32,10 @@ import com.skyage.app.data.Airport
 import com.skyage.app.data.Trip
 import com.skyage.app.data.tripMonths
 import com.skyage.app.data.tripYears
+import com.skyage.app.data.tripsByYear
 import com.skyage.app.data.tripsIn
 import com.skyage.app.data.voyageStats
+import com.skyage.app.ui.passport.PassportPage
 import com.skyage.app.ui.theme.Sky
 import java.time.Month
 import java.time.format.TextStyle
@@ -65,6 +67,7 @@ fun VoyageScreen(
 
     val shown = remember(trips, year, selectedMonth) { tripsIn(trips, year, selectedMonth) }
     val stats = remember(shown, byCode) { voyageStats(shown) { byCode[it] } }
+    val perYear = remember(trips) { tripsByYear(trips) }
     GlassScaffold(
         backdrop = Modifier.paperGrain(),
         topBar = { GlassTopBar(title = "Voyage", onBack = onBack) },
@@ -103,7 +106,7 @@ fun VoyageScreen(
                 }
             }
 
-            item { PassportPage(stats) }
+            item { PassportPage(stats, perYear) }
 
             item {
                 // The log only knows the day a flight was added, and it says so rather than

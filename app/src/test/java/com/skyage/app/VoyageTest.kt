@@ -7,6 +7,7 @@ import com.skyage.app.data.encodeTrips
 import com.skyage.app.data.tripKey
 import com.skyage.app.data.tripMonths
 import com.skyage.app.data.tripYears
+import com.skyage.app.data.tripsByYear
 import com.skyage.app.data.tripsIn
 import com.skyage.app.data.voyageStats
 import java.time.LocalDateTime
@@ -165,5 +166,10 @@ class VoyageTest {
         val stats = voyageStats(log) { lookups[it] }
         assertEquals(4, stats.flights)
         assertEquals(2, stats.airlines)
+    }
+
+    @Test
+    fun `flights per year come out oldest first and only for years with flights`() {
+        assertEquals(listOf(2025 to 1, 2026 to 2), tripsByYear(trips, zone))
     }
 }

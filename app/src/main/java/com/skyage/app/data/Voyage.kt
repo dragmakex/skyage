@@ -53,6 +53,19 @@ internal fun tripMonth(date: Long, zone: ZoneId = ZoneId.systemDefault()): Int =
 internal fun tripYears(trips: List<Trip>, zone: ZoneId = ZoneId.systemDefault()): List<Int> =
     trips.map { tripYear(it.date, zone) }.distinct().sortedDescending()
 
+/**
+ * Flights per year, oldest first — the one series the page can chart without inventing anything.
+ * Years with no flights are left out rather than drawn as zero-height bars.
+ */
+internal fun tripsByYear(
+    trips: List<Trip>,
+    zone: ZoneId = ZoneId.systemDefault(),
+): List<Pair<Int, Int>> = trips
+    .groupingBy { tripYear(it.date, zone) }
+    .eachCount()
+    .toList()
+    .sortedBy { it.first }
+
 /** Months with trips in the chosen year (or in any year), January first. */
 internal fun tripMonths(
     trips: List<Trip>,
