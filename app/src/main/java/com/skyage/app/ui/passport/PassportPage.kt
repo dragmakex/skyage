@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,17 +18,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import com.skyage.app.data.VoyageStats
 import com.skyage.app.ui.CardShape
 import com.skyage.app.ui.theme.Sky
 
-/** How long a figure takes to roll to its new value. Fast enough to read, slow enough to notice. */
-private const val ROLL_MS = 620
+/** How long a figure takes to reach its new value, counted up from nothing. */
+private const val ROLL_MS = 900
 
 /** The sheen crosses the strip once per change of the page, then stops. */
-private const val SHEEN_MS = 900
+private const val SHEEN_MS = 1400
+
+/** The sheet itself arrives — there is no animation on paper in a real passport, so this is brief. */
+private const val ENTER_MS = 320
 
 /**
  * The Voyage log as a passport data page: a printed sheet, a ruled frame, a line of perforations, a
@@ -49,21 +54,40 @@ fun PassportPage(
     perYear: List<Pair<Int, Int>>,
     modifier: Modifier = Modifier,
 ) {
-    val flights by animateIntAsState(stats.flights, tween(ROLL_MS), label = "flights")
-    val km by animateIntAsState(stats.km.toInt(), tween(ROLL_MS), label = "km")
-    val airports by animateIntAsState(stats.airports, tween(ROLL_MS), label = "airports")
-    val countries by animateIntAsState(stats.countries, tween(ROLL_MS), label = "countries")
-    val airlines by animateIntAsState(stats.airlines, tween(ROLL_MS), label = "airlines")
-
+    // A figure starts at nothing and is counted up to its value, both the first time the page is
+    // printed and every time the filter changes it. Seeding the animatable at 0 is what makes the
+    // first look move: a value handed to an animate*AsState is already at its target on composition,
+    // so the page simply appeared.
+    val flights = remember { Animatable(0f) }
+    val km = remember { Animatable(0f) }
+    val airports = remember { Animatable(0f) }
+    val countries = remember { Animatable(0f) }
+    val airlines = remember { Animatable(0f) }
+    val targets = listOf(
+        flights to stats.flights.toFloat(),
+        km to stats.km.toFloat(),
+        airports to stats.airports.toFloat(),
+        countries to stats.countries.toFloat(),
+        airlines to stats.airlines.toFloat(),
+    )
+    LaunchedEffect(stats) {
+        targets.forEach { (figure, target) ->
+            figure.animateTo(target, tween(ROLL_MS, easing = LinearOutSlowInEasing))
+        }
+    }
     val rows = listOf(
-        "Flights" to "%d".format(flights),
-        "Distance" to "%,d km".format(km),
-        "Airports" to "%d".format(airports),
-        "Countries" to "%d".format(countries),
-        "Airlines" to "%d".format(airlines),
+        "Flights" to "%d".format(flights.value.roundToInt()),
+        "Distance" to "%,d km".format(km.value.roundToInt()),
+        "Airports" to "%d".format(airports.value.roundToInt()),
+        "Countries" to "%d".format(countries.value.roundToInt()),
+        "Airlines" to "%d".format(airlines.value.roundToInt()),
     )
 
+    val enter = remember { Animatable(0f) }
     val sheen = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        enter.animateTo(1f, tween(ENTER_MS))
+    }
     LaunchedEffect(stats) {
         sheen.snapTo(0f)
         sheen.animateTo(1f, tween(SHEEN_MS))
@@ -72,6 +96,10 @@ fun PassportPage(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                alpha = enter.value
+                translationY = (1f - enter.value) * 24f * density
+            }
             .clip(CardShape)
             .pageFill()
             .pageFrame()

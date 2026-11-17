@@ -97,7 +97,7 @@ fun Modifier.holoStripe(widthDp: Float, insetDp: Float, sheen: Float): Modifier 
     // fades in and out over the sweep, so the strip comes to rest as it was — a highlight left at
     // the end would look like the page finished mid-gesture.
     val highlight = (top + height * sheen).coerceIn(top + w, top + height - w)
-    val reach = height * 0.45f
+    val reach = height * 0.7f
     val glow = sin(Math.PI * sheen).toFloat()
     drawRect(
         brush = Brush.verticalGradient(
@@ -115,7 +115,7 @@ fun Modifier.holoStripe(widthDp: Float, insetDp: Float, sheen: Float): Modifier 
     drawRect(
         brush = Brush.verticalGradient(
             0f to Sky.Accent.copy(alpha = 0f),
-            0.5f to Sky.Accent.copy(alpha = 0.30f * glow),
+            0.5f to Sky.Accent.copy(alpha = 0.55f * glow),
             1f to Sky.Accent.copy(alpha = 0f),
             startY = highlight - reach / 2,
             endY = highlight + reach / 2,

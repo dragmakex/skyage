@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.skyage.app.ui.theme.Sky
 
 /** Long enough to see the bars arrive, short enough not to wait for them. */
-private const val GROW_MS = 640
+private const val GROW_MS = 900
 
 private val BAR_SHAPE = RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)
 
