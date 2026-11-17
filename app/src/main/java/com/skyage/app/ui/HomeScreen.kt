@@ -156,11 +156,7 @@ private fun StatusPill(state: UiState, onRefresh: () -> Unit, modifier: Modifier
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(
-                text = "Skyage",
-                style = MaterialTheme.typography.titleLarge,
-                color = Sky.Label,
-            )
+            Wordmark(Modifier.padding(bottom = 6.dp))
             Text(
                 text = state.lastUpdate?.let {
                     "Updated ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it))}"

@@ -104,33 +104,11 @@ private fun LaunchCurtain(onDone: () -> Unit) {
             )
         }
 
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(
-                text = "SKYAGE",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    letterSpacing = tracking.value.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = Sky.Label.copy(alpha = mark.value),
-            )
-            Box(
-                Modifier
-                    .padding(top = 12.dp)
-                    .width(132.dp * rule.value)
-                    .height(1.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                Sky.Accent.copy(alpha = 0f),
-                                Sky.Accent.copy(alpha = 0.9f * rule.value),
-                                Sky.Accent.copy(alpha = 0f),
-                            )
-                        )
-                    ),
-            )
-        }
+        Wordmark(
+            tracking = tracking.value,
+            alpha = mark.value,
+            ruleFraction = rule.value,
+            align = Alignment.CenterHorizontally,
+        )
     }
 }

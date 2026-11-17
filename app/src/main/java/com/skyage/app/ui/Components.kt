@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -24,9 +25,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.skyage.app.data.Airport
 import com.skyage.app.data.FlightPhase
 import com.skyage.app.ui.theme.Sky
@@ -171,6 +176,52 @@ fun CenteredMessage(title: String, body: String, modifier: Modifier = Modifier) 
             color = Sky.SecondaryLabel,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}
+
+/**
+ * The wordmark: the name tracked out over one hairline of accent. It is the same object on the
+ * launch curtain and in the home header, so the app opens on the mark it then wears.
+ *
+ * [tracking], [alpha] and [ruleFraction] exist so the curtain can animate it; at rest they are the
+ * values here. The rule fades at both ends, which is why it can sit against either edge.
+ */
+@Composable
+internal fun Wordmark(
+    modifier: Modifier = Modifier,
+    tracking: Float = 3.2f,
+    alpha: Float = 1f,
+    ruleFraction: Float = 1f,
+    ruleWidth: Dp = 132.dp,
+    align: Alignment.Horizontal = Alignment.Start,
+) {
+    Column(
+        modifier = modifier.semantics { contentDescription = "Skyage" },
+        horizontalAlignment = align,
+    ) {
+        Text(
+            text = "SKYAGE",
+            style = MaterialTheme.typography.titleLarge.copy(
+                letterSpacing = tracking.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = Sky.Label.copy(alpha = alpha),
+        )
+        Box(
+            Modifier
+                .padding(top = 12.dp)
+                .width(ruleWidth * ruleFraction)
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Sky.Accent.copy(alpha = 0f),
+                            Sky.Accent.copy(alpha = 0.9f * ruleFraction),
+                            Sky.Accent.copy(alpha = 0f),
+                        ),
+                    ),
+                ),
         )
     }
 }
