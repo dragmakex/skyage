@@ -116,42 +116,7 @@ fun VoyageScreen(
                 }
             }
 
-            item {
-                SurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                    Column {
-                        Row(Modifier.fillMaxWidth()) {
-                            StatCell(
-                                label = "Flights",
-                                value = "%d".format(stats.flights),
-                                modifier = Modifier.weight(1f),
-                            )
-                            StatCell(
-                                label = "Distance",
-                                value = "%,d km".format(stats.km.toInt()),
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Row(Modifier.fillMaxWidth()) {
-                            StatCell(
-                                label = "Airports",
-                                value = "%d".format(stats.airports),
-                                modifier = Modifier.weight(1f),
-                            )
-                            StatCell(
-                                label = "Countries",
-                                value = "%d".format(stats.countries),
-                                modifier = Modifier.weight(1f),
-                            )
-                            StatCell(
-                                label = "Airlines",
-                                value = "%d".format(stats.airlines),
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
-            }
+            item { PassportPage(stats) }
 
             item {
                 // The log only knows the day a flight was added, and it says so rather than

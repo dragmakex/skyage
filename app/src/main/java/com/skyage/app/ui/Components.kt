@@ -26,7 +26,7 @@ import com.skyage.app.data.Airport
 import com.skyage.app.data.FlightPhase
 import com.skyage.app.ui.theme.Sky
 
-private val CardShape = RoundedCornerShape(20.dp)
+internal val CardShape = RoundedCornerShape(20.dp)
 
 /** Content card. Glass, so it reads the same on the map, the sheet and the detail screen. */
 @Composable
