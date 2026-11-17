@@ -60,6 +60,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.skyage.app.ui.theme.MarkTitle
 import com.skyage.app.ui.theme.Sky
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
@@ -296,8 +298,10 @@ fun GlassTopBar(
             size = 44.dp,
         )
         Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
+            text = title.uppercase(),
+            // Smaller than MarkTitle so the longest title we ship stays on one line beside the
+            // back button and the actions.
+            style = MarkTitle.copy(fontSize = 16.sp, letterSpacing = 2.2.sp),
             color = Sky.Label,
             maxLines = 1,
             modifier = Modifier.weight(1f).padding(start = 14.dp),

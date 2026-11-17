@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.skyage.app.data.Airport
 import com.skyage.app.data.FlightPhase
+import com.skyage.app.ui.theme.MarkTitle
 import com.skyage.app.ui.theme.Sky
 
 internal val CardShape = RoundedCornerShape(20.dp)
@@ -165,8 +166,8 @@ fun CenteredMessage(title: String, body: String, modifier: Modifier = Modifier) 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
+            text = title.uppercase(),
+            style = MarkTitle,
             color = Sky.Label,
             textAlign = TextAlign.Center,
         )
@@ -202,10 +203,7 @@ internal fun Wordmark(
     ) {
         Text(
             text = "SKYAGE",
-            style = MaterialTheme.typography.titleLarge.copy(
-                letterSpacing = tracking.sp,
-                fontWeight = FontWeight.Medium,
-            ),
+            style = MarkTitle.copy(letterSpacing = tracking.sp),
             color = Sky.Label.copy(alpha = alpha),
         )
         Box(

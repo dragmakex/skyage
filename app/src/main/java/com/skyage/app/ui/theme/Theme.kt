@@ -68,6 +68,23 @@ object Sky {
  * Apple's type rhythm, sized down for a phone sheet: a tight large title, 17 sp nav titles,
  * and small uppercase micro-labels. System family on purpose — the platform's own font.
  */
+/**
+ * The launch wordmark's hand: medium weight, tracked out, set in caps at the call site. It is one
+ * style with two sizes so every title in the app — the sheet's subject, every top bar, every
+ * message headline — reads as the same brand rather than as Material's default title.
+ *
+ * Capitals are not a TextStyle property in Compose, so titles pass through `uppercase()` where they
+ * are set; the wordmark itself is already set that way.
+ */
+val MarkTitle = TextStyle(
+    fontFamily = FontFamily.SansSerif,
+    fontWeight = FontWeight.Medium,
+    fontSize = 20.sp,
+    letterSpacing = 3.2.sp,
+)
+
+val MarkDisplay = MarkTitle.copy(fontSize = 30.sp, letterSpacing = 3.0.sp)
+
 private val SkyageTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,

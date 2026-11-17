@@ -64,6 +64,7 @@ import com.skyage.app.data.FlightPhase
 import com.skyage.app.data.FlightView
 import com.skyage.app.data.offRoute
 import com.skyage.app.geo.GlobeCamera
+import com.skyage.app.ui.theme.MarkDisplay
 import com.skyage.app.ui.theme.Sky
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -156,7 +157,7 @@ private fun StatusPill(state: UiState, onRefresh: () -> Unit, modifier: Modifier
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Wordmark(Modifier.padding(bottom = 6.dp))
+            Wordmark(Modifier.padding(top = 10.dp, bottom = 6.dp))
             Text(
                 text = state.lastUpdate?.let {
                     "Updated ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it))}"
@@ -229,7 +230,7 @@ private fun FlightsSheet(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Flights", style = MaterialTheme.typography.displaySmall, color = Sky.Label)
+                Text("FLIGHTS", style = MarkDisplay, color = Sky.Label)
                 if (state.views.isNotEmpty()) {
                     Text(
                         text = "${state.views.size} tracked",
