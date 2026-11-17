@@ -2,6 +2,7 @@ package com.skyage.app.data
 
 import com.skyage.app.geo.distanceKm
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
@@ -65,6 +66,19 @@ internal fun tripsByYear(
     .eachCount()
     .toList()
     .sortedBy { it.first }
+
+/**
+ * The first and the last day in the log, or null when nothing is logged. These are the only two
+ * dates the log really holds, so they are the only two a document may print.
+ */
+internal fun tripDays(
+    trips: List<Trip>,
+    zone: ZoneId = ZoneId.systemDefault(),
+): Pair<LocalDate, LocalDate>? {
+    if (trips.isEmpty()) return null
+    val days = trips.map { Instant.ofEpochMilli(it.date).atZone(zone).toLocalDate() }
+    return days.min() to days.max()
+}
 
 /** Months with trips in the chosen year (or in any year), January first. */
 internal fun tripMonths(
