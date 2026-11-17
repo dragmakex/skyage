@@ -206,10 +206,7 @@ private fun FlightsSheet(
     onVoyage: () -> Unit,
 ) {
     val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    // ready only means the saved flights came off the disk, which takes a few hundred ms. The wait
-    // the user actually sits through is the first snapshot, and lastUpdate records exactly that:
-    // until one lands, having flights to look for means the app is still looking.
-    val waiting = state.views.isNotEmpty() && state.lastUpdate == null
+    val waiting = awaitingFirstSnapshot(state)
 
     GlassPanel(
         modifier = Modifier.fillMaxWidth().fillMaxHeight(0.94f),
@@ -420,6 +417,14 @@ internal fun routeSummary(view: FlightView): String =
  * one that stopped arriving, is a missing aircraft rather than a mis-matched one, and the NO SIGNAL
  * badge already says so; calling it "off route" would blame the route for a lost signal.
  */
+/**
+ * True only while the first snapshot is genuinely in the air, which is the one window the radar is
+ * allowed to sweep in: it is an infinite animation, so a request that has ended — a refusal, a dead
+ * network — must end the sweep too and leave the banner to explain the silence.
+ */
+internal fun awaitingFirstSnapshot(state: UiState): Boolean =
+    state.refreshing && state.lastUpdate == null && state.views.isNotEmpty()
+
 internal fun isOffRoute(view: FlightView): Boolean =
     view.live != null && offRoute(view.routeKm, view.offRouteKm, view.viaKm)
 

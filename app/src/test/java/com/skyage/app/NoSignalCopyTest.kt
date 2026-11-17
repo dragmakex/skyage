@@ -1,9 +1,15 @@
 package com.skyage.app
 
+import com.skyage.app.UiState
+import com.skyage.app.data.FlightPhase
+import com.skyage.app.data.FlightView
+import com.skyage.app.data.TrackedFlight
+import com.skyage.app.ui.awaitingFirstSnapshot
 import com.skyage.app.ui.heardWhen
 import com.skyage.app.ui.noSignalCopy
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -100,5 +106,50 @@ class NoSignalCopyTest {
         val nowAt2330Utc = java.time.LocalDateTime.of(2026, 11, 10, 23, 0)
             .toInstant(java.time.ZoneOffset.UTC).toEpochMilli()
         assertEquals("at 07:30", heardWhen(fixAt2230Utc, nowAt2330Utc))
+    }
+}
+
+/** The radar is an infinite animation, so the rule that bounds it is the rule that must hold. */
+class AwaitingFirstSnapshotTest {
+    private fun state(
+        refreshing: Boolean = true,
+        lastUpdate: Long? = null,
+        flights: Int = 1,
+    ) = UiState(
+        ready = true,
+        refreshing = refreshing,
+        lastUpdate = lastUpdate,
+        views = List(flights) { flightView(it) },
+    )
+
+    private fun flightView(i: Int) = FlightView(
+        flight = TrackedFlight("k$i", "KL$i", "KLM$i", "KL", "KLM"),
+        live = null,
+        origin = null,
+        dest = null,
+        phase = FlightPhase.NO_DATA,
+        progress = null,
+        routeKm = null,
+        remainingKm = null,
+    )
+
+    @Test
+    fun `sweeps while the first snapshot is in the air`() {
+        assertTrue(awaitingFirstSnapshot(state()))
+    }
+
+    @Test
+    fun `stops once a snapshot has landed`() {
+        assertFalse(awaitingFirstSnapshot(state(lastUpdate = 1_774_000_000_000L)))
+    }
+
+    @Test
+    fun `stops when the request is over, refused or failed`() {
+        assertFalse(awaitingFirstSnapshot(state(refreshing = false)))
+    }
+
+    @Test
+    fun `stays away when there is nothing to look for`() {
+        assertFalse(awaitingFirstSnapshot(state(flights = 0)))
     }
 }
