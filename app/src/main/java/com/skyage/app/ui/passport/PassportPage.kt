@@ -41,7 +41,8 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -162,7 +163,6 @@ fun PassportPage(
             }
             .clip(CardShape)
             .pageFill(uv)
-            .mapPrint(airports, uv)
             .pageFrame(uv)
             .holoStripe(widthDp = 12f, insetDp = 8f, sheen = sheen.value)
             .perforations()
@@ -200,6 +200,8 @@ fun PassportPage(
                 }
             }
         }
+        Box(Modifier.fillMaxWidth(0.78f).align(Alignment.CenterHorizontally)
+            .aspectRatio(2f).clipToBounds().mapPrint(airports, uv))
         Spacer(Modifier.height(8.dp))
         rows.forEachIndexed { index, (label, value) ->
             if (index > 0) FieldRule()
@@ -257,7 +259,7 @@ private fun MrzBand(lines: List<String>, uv: Float) {
                 Text(
                     text = line,
                     fontSize = size,
-                    fontFamily = FontFamily.Monospace,
+                    style = MarkTitle,
                     letterSpacing = 0.sp,
                     color = ink,
                     maxLines = 1,

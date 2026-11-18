@@ -42,7 +42,7 @@ fun AirlineBadge(iata: String?, size: Dp = 28.dp, modifier: Modifier = Modifier)
             text = code,
             style = MaterialTheme.typography.labelSmall,
             fontSize = glyph,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             color = Sky.SecondaryLabel,
             maxLines = 1,
         )

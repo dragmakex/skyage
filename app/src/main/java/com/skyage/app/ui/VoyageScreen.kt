@@ -1,7 +1,11 @@
 package com.skyage.app.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,7 +72,7 @@ fun VoyageScreen(
 
     val shown = remember(trips, year, selectedMonth) { tripsIn(trips, year, selectedMonth) }
     val stats = remember(shown, byCode) { voyageStats(shown) { byCode[it] } }
-    val perYear = remember(trips) { tripsByYear(trips) }
+    val perYear = remember(shown) { tripsByYear(shown) }
     GlassScaffold(
         backdrop = Modifier.paperGrain(),
         // The page prints its own name; a second one in the bar would be the same word twice.
@@ -83,7 +87,7 @@ fun VoyageScreen(
                 item {
                     CenteredMessage(
                         title = "Nothing logged yet",
-                        body = "Every flight you follow is added here with its route.",
+                        body = "Follow a flight with a departure and destination to start your log.",
                         modifier = Modifier.padding(top = 48.dp),
                     )
                 }
@@ -114,7 +118,8 @@ fun VoyageScreen(
                 // The log only knows the day a flight was added, and it says so rather than
                 // implying it knows the day the flight operated.
                 Text(
-                    text = "Dated by the day you started following each flight.",
+                    text = "AIRPORTS ON THESE ROUTES\n" +
+                        "Only flights followed with both airports are logged. Dates are when you followed them.",
                     style = MaterialTheme.typography.labelSmall,
                     color = Sky.TertiaryLabel,
                     modifier = Modifier.padding(start = 4.dp, top = 2.dp),
@@ -135,7 +140,7 @@ fun VoyageScreen(
                                 color = Sky.Label,
                             )
                             Text(
-                                text = if (visit.visits == 1) "1 trip" else "${visit.visits} trips",
+                                text = if (visit.visits == 1) "On 1 logged flight" else "On ${visit.visits} logged flights",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Sky.SecondaryLabel,
                             )
@@ -150,17 +155,17 @@ fun VoyageScreen(
 
 @Composable
 private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val fill by animateColorAsState(if (selected) Sky.AccentDeep else Sky.Fill, tween(240), label = "filter fill")
     Text(
-        text = label,
+        text = label.uppercase(),
         style = MaterialTheme.typography.labelLarge,
         color = if (selected) Sky.Label else Sky.SecondaryLabel,
         modifier = Modifier
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 4.dp)
             .clip(CircleShape)
-            .background(
-                if (selected) Sky.AccentDeep else Sky.Fill,
-                CircleShape,
-            )
-            .clickable(onClick = onClick)
+            .background(fill)
             .padding(horizontal = 14.dp, vertical = 8.dp),
     )
 }

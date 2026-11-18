@@ -390,7 +390,7 @@ fun GlassButton(
         Text(
             text = text,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             color = Sky.Label,
         )
     }

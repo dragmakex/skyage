@@ -86,57 +86,21 @@ val MarkTitle = TextStyle(
 val MarkDisplay = MarkTitle.copy(fontSize = 30.sp, letterSpacing = 3.0.sp)
 
 private val SkyageTypography = Typography(
-    displaySmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        letterSpacing = (-0.6).sp,
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Bold,
-        fontSize = 26.sp,
-        letterSpacing = (-0.4).sp,
-    ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        letterSpacing = (-0.2).sp,
-    ),
-    titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-    ),
-    titleSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 17.sp,
-        letterSpacing = (-0.1).sp,
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-    ),
-    labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Medium,
-        fontSize = 13.sp,
-        letterSpacing = 0.1.sp,
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
-        letterSpacing = 0.6.sp,
-    ),
+    displayLarge = MarkTitle.copy(fontSize = 48.sp, letterSpacing = 4.sp),
+    displayMedium = MarkTitle.copy(fontSize = 40.sp, letterSpacing = 3.5.sp),
+    displaySmall = MarkTitle.copy(fontSize = 32.sp, letterSpacing = 3.sp),
+    headlineLarge = MarkTitle.copy(fontSize = 30.sp, letterSpacing = 2.4.sp),
+    headlineMedium = MarkTitle.copy(fontSize = 26.sp, letterSpacing = 2.sp),
+    headlineSmall = MarkTitle.copy(fontSize = 22.sp, letterSpacing = 1.7.sp),
+    titleLarge = MarkTitle.copy(fontSize = 20.sp, letterSpacing = 1.4.sp),
+    titleMedium = MarkTitle.copy(fontSize = 16.sp, letterSpacing = 1.sp),
+    titleSmall = MarkTitle.copy(fontSize = 17.sp, letterSpacing = 1.sp),
+    bodyLarge = MarkTitle.copy(fontSize = 16.sp, letterSpacing = 0.55.sp),
+    bodyMedium = MarkTitle.copy(fontSize = 14.sp, letterSpacing = 0.5.sp),
+    bodySmall = MarkTitle.copy(fontSize = 12.sp, letterSpacing = 0.45.sp),
+    labelLarge = MarkTitle.copy(fontSize = 13.sp, letterSpacing = 1.1.sp),
+    labelMedium = MarkTitle.copy(fontSize = 12.sp, letterSpacing = 0.9.sp),
+    labelSmall = MarkTitle.copy(fontSize = 11.sp, letterSpacing = 0.8.sp),
 )
 
 private val DarkScheme = darkColorScheme(
