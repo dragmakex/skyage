@@ -42,3 +42,5 @@ signing.properties
 /PROMPT.md
 /AGENTS.md
 /tools/ralph.sh
+/tools/ralph-read.py
+/tools/look.sh

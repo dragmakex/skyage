@@ -4,11 +4,14 @@ import com.skyage.app.data.Airport
 import com.skyage.app.data.Trip
 import com.skyage.app.data.decodeTrips
 import com.skyage.app.data.encodeTrips
+import com.skyage.app.data.tripDays
 import com.skyage.app.data.tripKey
 import com.skyage.app.data.tripMonths
 import com.skyage.app.data.tripYears
+import com.skyage.app.data.tripsByYear
 import com.skyage.app.data.tripsIn
 import com.skyage.app.data.voyageStats
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -49,6 +52,20 @@ class VoyageTest {
         Trip(date(2026, 3, 9), "KL101", "KL", "LHR", "AMS"),
         Trip(date(2025, 11, 2), "UA200", "UA", "JFK", "LHR"),
     )
+
+
+    @Test
+    fun `the two dates are the first and the last day in the log`() {
+        assertEquals(
+            LocalDate.of(2025, 11, 2) to LocalDate.of(2026, 3, 9),
+            tripDays(trips, zone),
+        )
+    }
+
+    @Test
+    fun `an empty log has no dates to print`() {
+        assertEquals(null, tripDays(emptyList(), zone))
+    }
 
     @Test
     fun `trips round-trip through the store format`() {
@@ -164,5 +181,10 @@ class VoyageTest {
         val stats = voyageStats(log) { lookups[it] }
         assertEquals(4, stats.flights)
         assertEquals(2, stats.airlines)
+    }
+
+    @Test
+    fun `flights per year come out oldest first and only for years with flights`() {
+        assertEquals(listOf(2025 to 1, 2026 to 2), tripsByYear(trips, zone))
     }
 }

@@ -10,11 +10,15 @@ import com.skyage.app.data.FlightPhase
 import com.skyage.app.data.FlightStore
 import com.skyage.app.data.FlightView
 import com.skyage.app.data.LiveState
+import com.skyage.app.data.Notice
 import com.skyage.app.data.offRoute
 import com.skyage.app.data.OpenSkyClient
 import com.skyage.app.data.ParsedFlightNumber
+import com.skyage.app.data.phaseFor
 import com.skyage.app.data.TrackedFlight
 import com.skyage.app.data.Trip
+import com.skyage.app.data.feedNotice
+import com.skyage.app.data.isConnectionFailure
 import com.skyage.app.data.tripKey
 import com.skyage.app.geo.crossTrackKm
 import com.skyage.app.geo.distanceKm
@@ -36,7 +40,7 @@ data class UiState(
     val views: List<FlightView> = emptyList(),
     val refreshing: Boolean = false,
     val lastUpdate: Long? = null,
-    val message: String? = null,
+    val message: Notice? = null,
     val airportQuery: String = "",
     val airportResults: List<Airport> = emptyList(),
     /** Every flight ever followed, for the voyage totals. */
@@ -79,10 +83,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val states = try {
                     liveClient.snapshot(force = force)
-                } catch (first: Exception) {
-                    // A DNS answer that fails during a VPN or Wi-Fi/LTE handoff is cached as
-                    // negative for a second or two; one retry almost always clears it.
-                    android.util.Log.w("Skyage", "live refresh failed, retrying", first)
+                } catch (e: Exception) {
+                    // Only a connection that never opened is worth a second ask: a DNS answer
+                    // cached negative during a VPN or Wi-Fi/LTE handoff clears in a second or two.
+                    // A server that answered — a rate limit, a bad gateway — repeats itself, and
+                    // the retry would spend another credit to hear the same refusal.
+                    if (!isConnectionFailure(e)) throw e
                     delay(2_000)
                     liveClient.snapshot(force = true)
                 }
@@ -101,17 +107,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } catch (e: Exception) {
-                android.util.Log.w("Skyage", "live refresh failed twice", e)
+                // The notice is the whole report: a shipping build says nothing in logcat, and a
+                // user who cannot reach the feed gets the sentence instead of a stack trace.
                 _state.update {
                     it.copy(
                         refreshing = false,
-                        message = when (e) {
-                            is java.net.UnknownHostException,
-                            is java.net.SocketTimeoutException,
-                            is java.net.ConnectException,
-                            -> "Can't reach the live feed. Check your connection."
-                            else -> e.message ?: "Live positions are unavailable right now."
-                        },
+                        message = feedNotice(e),
                         views = buildViews(),
                     )
                 }
@@ -149,7 +150,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun addFlight(parsed: ParsedFlightNumber, origin: Airport?, dest: Airport?): Boolean {
         val key = listOf(parsed.callsign, origin?.code ?: "", dest?.code ?: "").joinToString("|")
         if (tracked.any { it.key == key }) {
-            _state.update { it.copy(message = "${parsed.displayNumber} is already being followed.") }
+            _state.update {
+                it.copy(message = Notice("${parsed.displayNumber} is already being followed."))
+            }
             return false
         }
         val flight = TrackedFlight(
@@ -228,13 +231,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // "Landed" is the same fact from two angles: an aircraft still transmitting on the
             // ground at its destination, or one that stopped transmitting there.
             val landed = arrivedAt(live ?: known, dest)
-            val phase = when {
-                live == null && landed -> FlightPhase.LANDED
-                live == null -> FlightPhase.NO_DATA
-                live.onGround && landed -> FlightPhase.LANDED
-                live.onGround -> FlightPhase.ON_GROUND
-                else -> FlightPhase.AIRBORNE
-            }
+            val phase = phaseFor(live, landed)
 
             FlightView(
                 flight = f,

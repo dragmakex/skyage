@@ -33,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardOptions
@@ -185,8 +187,11 @@ fun AddFlightScreen(
                     label = if (slot == Slot.ORIGIN) "Search origin airport" else "Search destination",
                     placeholder = "JFK, Heathrow, Tokyo",
                     trailingIcon = {
-                        IconButton(onClick = { slot = null }) {
-                            Icon(Icons.Default.Close, contentDescription = "Close", tint = Sky.SecondaryLabel)
+                        IconButton(
+                            onClick = { slot = null },
+                            modifier = Modifier.semantics { contentDescription = "Close" },
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = null, tint = Sky.SecondaryLabel)
                         }
                     },
                     modifier = Modifier
@@ -217,7 +222,7 @@ fun AddFlightScreen(
             Spacer(Modifier.height(24.dp))
 
             // A refused save is also answered here: the button would otherwise do nothing visible.
-            state.message?.let { msg -> Banner(msg, Modifier.padding(bottom = 12.dp)) }
+            state.message?.let { notice -> Banner(notice.text, Modifier.padding(bottom = 12.dp)) }
 
             GlassButton(
                 text = "Follow flight",

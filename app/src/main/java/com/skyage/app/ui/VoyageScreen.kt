@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,8 +33,10 @@ import com.skyage.app.data.Airport
 import com.skyage.app.data.Trip
 import com.skyage.app.data.tripMonths
 import com.skyage.app.data.tripYears
+import com.skyage.app.data.tripsByYear
 import com.skyage.app.data.tripsIn
 import com.skyage.app.data.voyageStats
+import com.skyage.app.ui.passport.PassportPage
 import com.skyage.app.ui.theme.Sky
 import java.time.Month
 import java.time.format.TextStyle
@@ -65,8 +68,12 @@ fun VoyageScreen(
 
     val shown = remember(trips, year, selectedMonth) { tripsIn(trips, year, selectedMonth) }
     val stats = remember(shown, byCode) { voyageStats(shown) { byCode[it] } }
-
-    GlassScaffold(topBar = { GlassTopBar(title = "Voyage", onBack = onBack) }) { padding ->
+    val perYear = remember(trips) { tripsByYear(trips) }
+    GlassScaffold(
+        backdrop = Modifier.paperGrain(),
+        // The page prints its own name; a second one in the bar would be the same word twice.
+        topBar = { GlassTopBar(title = null, onBack = onBack) },
+    ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
@@ -101,42 +108,7 @@ fun VoyageScreen(
                 }
             }
 
-            item {
-                SurfaceCard(modifier = Modifier.fillMaxWidth()) {
-                    Column {
-                        Row(Modifier.fillMaxWidth()) {
-                            StatCell(
-                                label = "Flights",
-                                value = "%d".format(stats.flights),
-                                modifier = Modifier.weight(1f),
-                            )
-                            StatCell(
-                                label = "Distance",
-                                value = "%,d km".format(stats.km.toInt()),
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Row(Modifier.fillMaxWidth()) {
-                            StatCell(
-                                label = "Airports",
-                                value = "%d".format(stats.airports),
-                                modifier = Modifier.weight(1f),
-                            )
-                            StatCell(
-                                label = "Countries",
-                                value = "%d".format(stats.countries),
-                                modifier = Modifier.weight(1f),
-                            )
-                            StatCell(
-                                label = "Airlines",
-                                value = "%d".format(stats.airlines),
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
-            }
+            item { PassportPage(stats, perYear, trips, airports) }
 
             item {
                 // The log only knows the day a flight was added, and it says so rather than
@@ -149,8 +121,8 @@ fun VoyageScreen(
                 )
             }
 
-            items(stats.visits, key = { it.code }) { visit ->
-                SurfaceCard(modifier = Modifier.fillMaxWidth()) {
+            itemsIndexed(stats.visits, key = { _, visit -> visit.code }) { index, visit ->
+                SurfaceCard(modifier = Modifier.fillMaxWidth().appear(index)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         AirlineBadge(iata = visit.code, size = 34.dp)
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -171,6 +143,7 @@ fun VoyageScreen(
                     }
                 }
             }
+
         }
     }
 }

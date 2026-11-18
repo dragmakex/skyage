@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +21,8 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,10 +35,11 @@ import com.skyage.app.data.LiveState
 import com.skyage.app.data.FlightView
 import com.skyage.app.ui.isOffRoute
 import com.skyage.app.ui.theme.Sky
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.TimeZone
 
 @Composable
 fun FlightDetailScreen(
@@ -43,6 +49,11 @@ fun FlightDetailScreen(
     onRefresh: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    // The route draws itself when the card opens: filed line first, then the flown part along it.
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(view.flight.key) {
+        reveal.animateTo(1f, tween(760, delayMillis = 120, easing = LinearOutSlowInEasing))
+    }
     GlassScaffold(
         topBar = {
             GlassTopBar(
@@ -85,6 +96,7 @@ fun FlightDetailScreen(
                     .fillMaxWidth()
                     .height(mapHeight)
                     .clip(RoundedCornerShape(18.dp)),
+                reveal = reveal.value,
             )
 
             Spacer(Modifier.height(20.dp))
@@ -241,27 +253,32 @@ internal fun noSignalCopy(time: String?, remainingKm: Double?, destCode: String?
 }
 
 /**
- * When the aircraft was last heard, phrased to follow "Last heard". A fix cached on an earlier day
- * also
- * says which day: the cache outlives the process, so "13:51Z" on its own would read as a fix
- * from this afternoon when it is in fact from yesterday.
+ * When the aircraft was last heard, phrased to follow "Last heard", in the phone's own time zone —
+ * the time its owner reads off the same clock. A fix cached on an earlier day also says which day:
+ * the cache outlives the process, so a bare "13:51" would read as a fix from this afternoon when it
+ * is in fact from yesterday.
+ *
+ * Zone and day are read at the moment of formatting, so a phone that changes zone or crosses
+ * midnight while the app is open shows the new zone's time rather than a stale one.
  */
 internal fun heardWhen(epochSeconds: Long, nowMillis: Long = System.currentTimeMillis()): String {
-    val time = utcTime(epochSeconds)
-    return when (utcDay(epochSeconds * 1_000)) {
-        utcDay(nowMillis) -> "at $time"
-        utcDay(nowMillis) - 1 -> "yesterday at $time"
-        else -> "on ${utcDate(epochSeconds * 1_000)} at $time"
+    val zone = ZoneId.systemDefault()
+    val time = localTime(epochSeconds, zone)
+    val day = heardDay(epochSeconds * 1_000, zone)
+    val today = heardDay(nowMillis, zone)
+    return when {
+        day == today -> "at $time"
+        day == today.minusDays(1) -> "yesterday at $time"
+        else -> "on ${localDate(epochSeconds * 1_000, zone)} at $time"
     }
 }
 
-private fun utcDay(millis: Long): Long = millis / 86_400_000L
+private fun heardDay(millis: Long, zone: ZoneId): LocalDate =
+    Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
 
-private fun utcDate(millis: Long): String {
-    val fmt = SimpleDateFormat("d MMM", Locale.getDefault())
-    fmt.timeZone = TimeZone.getTimeZone("UTC")
-    return fmt.format(Date(millis))
-}
+private fun localDate(millis: Long, zone: ZoneId): String =
+    DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()).withZone(zone)
+        .format(Instant.ofEpochMilli(millis))
 
 /**
  * The numbers worth showing for a live fix, in reading order. A value the feed did not report is
@@ -275,9 +292,7 @@ internal fun liveStats(live: LiveState): List<Pair<String, String>> = listOfNotN
     live.verticalRateMs?.let { "Vertical rate" to "%+,.0f ft/min".format(it * 196.85) },
 )
 
-/** Ground receivers report in UTC; the phone shows local time, so say which. */
-private fun utcTime(epochSeconds: Long): String {
-    val fmt = SimpleDateFormat("HH:mm'Z'", Locale.US)
-    fmt.timeZone = TimeZone.getTimeZone("UTC")
-    return fmt.format(Date(epochSeconds * 1000))
-}
+/** The phone's wall clock, with no zone suffix: the reader and the aircraft are in the same place. */
+private fun localTime(epochSeconds: Long, zone: ZoneId = ZoneId.systemDefault()): String =
+    DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault()).withZone(zone)
+        .format(Instant.ofEpochSecond(epochSeconds))

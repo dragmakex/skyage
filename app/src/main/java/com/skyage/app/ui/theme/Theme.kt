@@ -22,9 +22,29 @@ object Sky {
     val Surface = Color(0xFF101A30)
     val TileBorder = Color(0xFF2A3A5C)
     val Label = Color(0xFFFFFFFF)
-    val SecondaryLabel = Color(0x99A9BEE0)
-    val TertiaryLabel = Color(0x66A9BEE0)
+
+    /**
+     * Secondary text: the times, city lines and explanations. 60 % of the label blue measured
+     * 4.04:1 over the globe and 4.15:1 over the sheet — under AA for 14 sp — because the glass veil
+     * over the globe is lighter than the night sky it sits on. 70 % measures 4.98:1 and 5.22:1.
+     */
+    val SecondaryLabel = Color(0xB3A9BEE0)
+
+    /**
+     * Micro-labels: the uppercase captions over a value. These are 11 sp, so AA wants 4.5:1 rather
+     * than the 3:1 large-text allowance, and a role dimmer than this cannot reach it through a
+     * translucent veil — 0xAD measures 4.74:1 over the globe, 0x99 only 4.01:1. The hierarchy
+     * between this and [SecondaryLabel] is therefore carried by size and weight, not by alpha.
+     */
+    val TertiaryLabel = Color(0xADA9BEE0)
+
+    /**
+     * Fine print that still has to be read: the licence line. At 11 sp, 60 % of the same blue
+     * measured 4.35:1 over the sheet — under AA — so this role carries its own, higher alpha.
+     */
+    val FinePrint = Color(0xCCA9BEE0)
     val Fill = Color(0x142E5AA8)
+
 
     /** The single accent: anything interactive, in progress, or "live". */
     val Accent = Color(0xFF3E7BFA)
@@ -38,6 +58,8 @@ object Sky {
     val GlassVeil = Color(0xA6070C18)
     // Night sky behind the globe and the map.
     val Night = Color(0xFF04070F)
+    // The route map's sea: the floor the land plate is drawn over.
+    val MapSea = Color(0xFF070C18)
     val AuroraTop = Color(0xFF1D4ED8)
     val AuroraBlue = Color(0xFF0B2A63)
 }
@@ -46,6 +68,23 @@ object Sky {
  * Apple's type rhythm, sized down for a phone sheet: a tight large title, 17 sp nav titles,
  * and small uppercase micro-labels. System family on purpose — the platform's own font.
  */
+/**
+ * The launch wordmark's hand: medium weight, tracked out, set in caps at the call site. It is one
+ * style with two sizes so every title in the app — the sheet's subject, every top bar, every
+ * message headline — reads as the same brand rather than as Material's default title.
+ *
+ * Capitals are not a TextStyle property in Compose, so titles pass through `uppercase()` where they
+ * are set; the wordmark itself is already set that way.
+ */
+val MarkTitle = TextStyle(
+    fontFamily = FontFamily.SansSerif,
+    fontWeight = FontWeight.Medium,
+    fontSize = 20.sp,
+    letterSpacing = 3.2.sp,
+)
+
+val MarkDisplay = MarkTitle.copy(fontSize = 30.sp, letterSpacing = 3.0.sp)
+
 private val SkyageTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,

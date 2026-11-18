@@ -1,5 +1,8 @@
 package com.skyage.app.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,24 +12,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.skyage.app.data.Airport
 import com.skyage.app.data.FlightPhase
+import com.skyage.app.ui.theme.MarkTitle
 import com.skyage.app.ui.theme.Sky
 
-private val CardShape = RoundedCornerShape(20.dp)
+internal val CardShape = RoundedCornerShape(20.dp)
 
 /** Content card. Glass, so it reads the same on the map, the sheet and the detail screen. */
 @Composable
@@ -97,8 +108,12 @@ fun RouteHeader(
 
 /** Thin progress rail. Null renders an empty track. */
 @Composable
+/** The rail fills from the origin on arrival: the trip's length is read as the line draws itself. */
 fun ProgressRail(fraction: Double?, modifier: Modifier = Modifier) {
-    val f = (fraction ?: 0.0).coerceIn(0.0, 1.0).toFloat()
+    val target = (fraction ?: 0.0).coerceIn(0.0, 1.0).toFloat()
+    val fill = remember { Animatable(0f) }
+    LaunchedEffect(target) { fill.animateTo(target, tween(720, easing = LinearOutSlowInEasing)) }
+    val f = fill.value
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -151,8 +166,8 @@ fun CenteredMessage(title: String, body: String, modifier: Modifier = Modifier) 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
+            text = title.uppercase(),
+            style = MarkTitle,
             color = Sky.Label,
             textAlign = TextAlign.Center,
         )
@@ -162,6 +177,49 @@ fun CenteredMessage(title: String, body: String, modifier: Modifier = Modifier) 
             color = Sky.SecondaryLabel,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}
+
+/**
+ * The wordmark: the name tracked out over one hairline of accent. It is the same object on the
+ * launch curtain and in the home header, so the app opens on the mark it then wears.
+ *
+ * [tracking], [alpha] and [ruleFraction] exist so the curtain can animate it; at rest they are the
+ * values here. The rule fades at both ends, which is why it can sit against either edge.
+ */
+@Composable
+internal fun Wordmark(
+    modifier: Modifier = Modifier,
+    tracking: Float = 3.2f,
+    alpha: Float = 1f,
+    ruleFraction: Float = 1f,
+    ruleWidth: Dp = 132.dp,
+    align: Alignment.Horizontal = Alignment.Start,
+) {
+    Column(
+        modifier = modifier.semantics { contentDescription = "Skyage" },
+        horizontalAlignment = align,
+    ) {
+        Text(
+            text = "SKYAGE",
+            style = MarkTitle.copy(letterSpacing = tracking.sp),
+            color = Sky.Label.copy(alpha = alpha),
+        )
+        Box(
+            Modifier
+                .padding(top = 12.dp)
+                .width(ruleWidth * ruleFraction)
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Sky.Accent.copy(alpha = 0f),
+                            Sky.Accent.copy(alpha = 0.9f * ruleFraction),
+                            Sky.Accent.copy(alpha = 0f),
+                        ),
+                    ),
+                ),
         )
     }
 }

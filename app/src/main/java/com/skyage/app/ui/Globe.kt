@@ -1,5 +1,6 @@
 package com.skyage.app.ui
 
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.sp
 import com.skyage.app.data.Airport
 import com.skyage.app.data.FlightView
@@ -35,6 +37,12 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 private val NightSky = Sky.Night
+
+/**
+ * The Blue Marble plate is a background, not a picture: at this opacity the continents read as land
+ * while the disc still belongs to the app's night palette.
+ */
+private const val PLATE_ALPHA = 0.42f
 
 /** The globe fits the narrow side of the screen, so the whole disc is always on screen at min zoom. */
 private fun globeRadius(widthPx: Float, heightPx: Float, zoom: Float): Float =
@@ -60,6 +68,19 @@ fun FlightGlobe(
     val dust = remember(airports) { GlobeDust(airports.size) }
     val labelPx = with(LocalDensity.current) { 11.sp.toPx() }
     val labels = remember(labelPx) { GlobeLabels(labelPx) }
+    // Twice the disc, so a drag to the default zoom stays sharp on any screen without decoding
+    // more than the plate actually holds.
+    val window = LocalWindowInfo.current.containerSize
+    val plate = rememberPlate("globe_plate.jpg", window.width * 2, window.height)
+    val plateShader = remember(plate) {
+        // Below Android 13 there is no AGSL, and the mesh that used to stand in for it smeared the
+        // far side of the plate across the disc. Those devices get the plain ocean gradient.
+        if (plate != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            PlateShader(plate, PLATE_ALPHA)
+        } else {
+            null
+        }
+    }
 
     Canvas(
         modifier = modifier
@@ -92,6 +113,7 @@ fun FlightGlobe(
         val globe = GlobeView(cam.lonDeg, cam.latDeg)
 
         drawAtmosphere(centre, radius)
+        plateShader?.draw(this, centre, radius, cam.lonDeg, cam.latDeg)
         drawGraticule(globe, centre, radius)
         drawAirportDust(airports, globe, centre, radius, dust)
         // Dims the far half of the disc after the grid: it is what makes the rim read as a curve.
@@ -140,18 +162,19 @@ private fun DrawScope.drawAurora() {
 }
 
 private fun DrawScope.drawAtmosphere(centre: Offset, radius: Float) {
-    // Thin halo just outside the limb.
+    // Thin halo just outside the limb. It is a hint that the air continues past the edge, not a
+    // lamp: any brighter and it reads as a ring drawn round the globe.
     drawCircle(
         brush = Brush.radialGradient(
             colorStops = arrayOf(
-                0.78f to Color.Transparent,
-                0.90f to Color(0x3D2E6BE6),
+                0.84f to Color.Transparent,
+                0.94f to Color(0x172E6BE6),
                 1f to Color.Transparent,
             ),
             center = centre,
-            radius = radius * 1.16f,
+            radius = radius * 1.10f,
         ),
-        radius = radius * 1.16f,
+        radius = radius * 1.10f,
         center = centre,
     )
     // Ocean: lit from the upper left, falling off to the night side at the rim.
@@ -168,7 +191,7 @@ private fun DrawScope.drawAtmosphere(centre: Offset, radius: Float) {
         radius = radius,
         center = centre,
     )
-    drawCircle(Color(0x594C8DFF), radius = radius, center = centre, style = Stroke(1.5f))
+    drawCircle(Color(0x334C8DFF), radius = radius, center = centre, style = Stroke(1f))
 }
 
 private fun DrawScope.drawLimbShade(centre: Offset, radius: Float) {

@@ -11,10 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.skyage.app.ui.theme.Sky
 
 /**
@@ -27,6 +27,9 @@ fun AirlineBadge(iata: String?, size: Dp = 28.dp, modifier: Modifier = Modifier)
     if (code.isEmpty()) return
 
     val shape = RoundedCornerShape(size * 0.28f)
+    // The tile is a mark with a fixed size, so its letters are sized in dp as well: in sp they
+    // scale with the system font and a 200 % setting pushes three letters out of a 22 dp tile.
+    val glyph = with(LocalDensity.current) { (size * 0.36f).toSp() }
     Box(
         modifier = modifier
             .size(size)
@@ -38,7 +41,7 @@ fun AirlineBadge(iata: String?, size: Dp = 28.dp, modifier: Modifier = Modifier)
         Text(
             text = code,
             style = MaterialTheme.typography.labelSmall,
-            fontSize = (size.value * 0.36f).sp,
+            fontSize = glyph,
             fontWeight = FontWeight.SemiBold,
             color = Sky.SecondaryLabel,
             maxLines = 1,
