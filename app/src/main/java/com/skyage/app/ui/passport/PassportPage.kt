@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
@@ -166,9 +167,9 @@ fun PassportPage(
             .pageFrame(uv)
             .holoStripe(widthDp = 12f, insetDp = 8f, sheen = sheen.value)
             .perforations()
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .padding(horizontal = 24.dp, vertical = 12.dp),
     ) {
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 Text(
                     text = "SKYAGE",
@@ -182,11 +183,13 @@ fun PassportPage(
                     modifier = Modifier.padding(top = 3.dp, bottom = 2.dp),
                 )
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+            Box(Modifier.widthIn(max = 104.dp).fillMaxWidth().aspectRatio(2f)
+                .clipToBounds().mapPrint(airports, uv))
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     BiometricGlyph()
                     Blacklight(lit) { lit = !lit }
                 }
@@ -198,11 +201,8 @@ fun PassportPage(
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
-            }
         }
-        Box(Modifier.fillMaxWidth(0.78f).align(Alignment.CenterHorizontally)
-            .aspectRatio(2f).clipToBounds().mapPrint(airports, uv))
-        Spacer(Modifier.height(8.dp))
+        FieldRule()
         rows.forEachIndexed { index, (label, value) ->
             if (index > 0) FieldRule()
             PassportField(label, value)

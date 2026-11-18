@@ -104,7 +104,9 @@ internal fun airportPrint(airports: List<Airport>): ImageBitmap {
     airports.forEach { airport ->
         val y = ((90.0 - airport.lat) / 180.0 * PRINT_H).toFloat()
         val x = ((airport.lon + 180.0) / 360.0 * PRINT_W).toFloat()
-        paint.alpha = (255 * sin(Math.PI * y / PRINT_H)).roundToInt().coerceIn(0, 255)
+        // Feather the dateline into the page instead of clipping bright ink at the trim.
+        val edge = (minOf(x, PRINT_W - x) / (PRINT_W * 0.04f)).coerceIn(0f, 1f)
+        paint.alpha = (255 * edge * sin(Math.PI * y / PRINT_H)).roundToInt().coerceIn(0, 255)
         canvas.drawRect(x - dot, y - dot, x + dot, y + dot, paint)
     }
     return bitmap.asImageBitmap()
