@@ -19,3 +19,11 @@ internal fun splitFlightNumber(raw: String): Pair<String, String>? {
     if (number.length > 4 || !number.all { it in '0'..'9' }) return null
     return code to number
 }
+
+/** Numeric flight numbers can be zero-padded on the radio. Never guess an alphanumeric alias. */
+internal fun callsignKey(raw: String): String {
+    val key = raw.trim().uppercase()
+    val digits = key.drop(3)
+    return if (key.take(3).all { it in 'A'..'Z' } && digits.length in 1..4 && digits.all { it in '0'..'9' })
+        key.take(3) + digits.toInt() else key
+}

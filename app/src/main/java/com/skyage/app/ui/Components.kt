@@ -49,11 +49,11 @@ fun SurfaceCard(
 }
 
 @Composable
-fun PhaseBadge(phase: FlightPhase) {
-    val (label, color) = when (phase) {
+fun PhaseBadge(view: com.skyage.app.data.FlightView) {
+    val (label, color) = when (view.phase) {
         FlightPhase.AIRBORNE -> "IN AIR" to Sky.OnTime
         FlightPhase.ON_GROUND -> "ON GROUND" to Sky.Warn
-        FlightPhase.NO_DATA -> "NO SIGNAL" to Sky.TertiaryLabel
+        FlightPhase.NO_DATA -> com.skyage.app.data.signalLabel(view.feedStatus, view.lastSeenAt) to Sky.TertiaryLabel
         FlightPhase.LANDED -> "LANDED" to Sky.Accent
     }
     Row(
@@ -95,14 +95,14 @@ fun RouteHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        left?.let { Text(it, style = style, color = Sky.Label, fontWeight = FontWeight.Bold) }
+        left?.let { Text(it, style = style, color = Sky.Label, fontWeight = FontWeight.Medium) }
         Box(
             Modifier
                 .weight(1f)
                 .height(1.dp)
                 .background(Sky.TileBorder)
         )
-        right?.let { Text(it, style = style, color = Sky.Label, fontWeight = FontWeight.Bold) }
+        right?.let { Text(it, style = style, color = Sky.Label, fontWeight = FontWeight.Medium) }
     }
 }
 

@@ -71,7 +71,8 @@ const val ARRIVAL_RADIUS_KM = 25.0
  * must not be called arrived.
  */
 fun arrivedAt(last: LiveState?, dest: Airport?, radiusKm: Double = ARRIVAL_RADIUS_KM): Boolean {
-    val lat = last?.lat ?: return false
+    if (last?.onGround != true) return false
+    val lat = last.lat ?: return false
     val lon = last.lon ?: return false
     val airport = dest ?: return false
     return distanceKm(lat, lon, airport.lat, airport.lon) <= radiusKm
@@ -88,6 +89,15 @@ internal fun phaseFor(live: LiveState?, landed: Boolean): FlightPhase = when {
     live.onGround && landed -> FlightPhase.LANDED
     live.onGround -> FlightPhase.ON_GROUND
     else -> FlightPhase.AIRBORNE
+}
+
+/** A failed request is not evidence about any particular aircraft. */
+enum class FeedStatus { CHECKING, AVAILABLE, UNAVAILABLE }
+
+internal fun signalLabel(feed: FeedStatus, lastSeenAt: Long?): String = when (feed) {
+    FeedStatus.CHECKING -> "CHECKING"
+    FeedStatus.UNAVAILABLE -> "FEED OFFLINE"
+    FeedStatus.AVAILABLE -> if (lastSeenAt == null) "NOT MATCHED" else "LAST SEEN"
 }
 
 /** A tracked flight joined with its live state and computed route progress. */
@@ -108,6 +118,7 @@ data class FlightView(
     val offRouteKm: Double? = null,
     /** Origin->fix->destination distance in km: how far the aircraft actually has to travel. */
     val viaKm: Double? = null,
+    val feedStatus: FeedStatus = FeedStatus.CHECKING,
 )
 
 /**

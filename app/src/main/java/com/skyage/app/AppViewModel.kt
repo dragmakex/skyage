@@ -10,6 +10,8 @@ import com.skyage.app.data.FlightPhase
 import com.skyage.app.data.FlightStore
 import com.skyage.app.data.FlightView
 import com.skyage.app.data.LiveState
+import com.skyage.app.data.FeedStatus
+import com.skyage.app.data.callsignKey
 import com.skyage.app.data.Notice
 import com.skyage.app.data.offRoute
 import com.skyage.app.data.OpenSkyClient
@@ -55,6 +57,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
+    private var feedStatus = FeedStatus.CHECKING
     private var lastLive: Map<String, LiveState> = emptyMap()
     // Kept across polls: a callsign that drops out still tells us when and where it was last seen.
     private val lastKnown = mutableMapOf<String, LiveState>()
@@ -67,7 +70,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // Parsing the datasets and the saved flights is file IO: never do it on the main thread.
             val loaded = withContext(Dispatchers.IO) {
                 bundled.ensureLoaded()
-                store.load().also { lastKnown.putAll(store.loadSeen()) }
+                store.load().also { lastKnown.putAll(store.loadSeen().mapKeys { callsignKey(it.key) }) }
             }
             tracked = loaded
             trips = withContext(Dispatchers.IO) { store.loadTrips() }
@@ -77,7 +80,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun refresh(force: Boolean = false) {
-        if (_state.value.refreshing) return
+        if (_state.value.refreshing || tracked.isEmpty()) return
         viewModelScope.launch {
             _state.update { it.copy(refreshing = true) }
             try {
@@ -92,10 +95,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     delay(2_000)
                     liveClient.snapshot(force = true)
                 }
-                lastLive = states.associateBy { it.callsign.uppercase().trim() }
-                states.forEach { lastKnown[it.callsign.uppercase().trim()] = it }
+                feedStatus = FeedStatus.AVAILABLE
+                lastLive = states.sortedBy { it.lastContact }.associateBy { callsignKey(it.callsign) }
+                lastKnown.putAll(lastLive)
                 // Bounded by the followed flights, so this cannot grow without limit.
-                val followed = tracked.map { it.callsign.uppercase().trim() }.toSet()
+                val followed = tracked.map { callsignKey(it.callsign) }.toSet()
                 val keep = lastKnown.filterKeys { it in followed }
                 withContext(Dispatchers.IO) { store.saveSeen(keep) }
                 _state.update {
@@ -107,6 +111,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } catch (e: Exception) {
+                feedStatus = FeedStatus.UNAVAILABLE
+                lastLive = emptyMap()
                 // The notice is the whole report: a shipping build says nothing in logcat, and a
                 // user who cannot reach the feed gets the sentence instead of a stack trace.
                 _state.update {
@@ -123,7 +129,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun pollIntervalMs(): Long = liveClient.pollIntervalMs()
 
     fun liveFor(flight: TrackedFlight): LiveState? =
-        lastLive[flight.callsign.uppercase().trim()]
+        lastLive[callsignKey(flight.callsign)]
 
     fun allAirports(): List<Airport> = if (bundled.isLoaded()) bundled.allAirports() else emptyList()
 
@@ -201,7 +207,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         .map { f ->
             val origin = bundled.airportByCode(f.originIata)
             val dest = bundled.airportByCode(f.destIata)
-            val key = f.callsign.uppercase().trim()
+            val key = callsignKey(f.callsign)
             val live = lastLive[key]
             // Without a live state, the last one we saw still says where it went: that is the
             // difference between a flight that landed and one that flew out of coverage.
@@ -235,6 +241,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
             FlightView(
                 flight = f,
+                feedStatus = feedStatus,
                 live = live,
                 origin = origin,
                 dest = dest,

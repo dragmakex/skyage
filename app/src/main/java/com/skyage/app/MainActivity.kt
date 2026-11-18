@@ -138,7 +138,7 @@ private fun SkyageRoot(vm: AppViewModel) {
                 onResolve = { vm.resolve(it) },
                 onSave = { parsed, origin, dest ->
                     val ok = vm.addFlight(parsed, origin, dest)
-                    if (ok) vm.refresh(force = true)
+                    if (ok) vm.refresh()
                     ok
                 },
                 onDismissMessage = { vm.dismissMessage() },

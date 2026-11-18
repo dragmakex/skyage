@@ -32,6 +32,11 @@ class ArrivedTest {
     }
 
     @Test
+    fun `last heard above the airport is not a confirmed landing`() {
+        assertFalse(arrivedAt(state(40.65, -73.79).copy(onGround = false), jfk))
+    }
+
+    @Test
     fun `a flight that vanished mid-route has not landed`() {
         // 400 km short: a receiver gap, not a touchdown.
         assertFalse(arrivedAt(state(41.0, -69.0), jfk))

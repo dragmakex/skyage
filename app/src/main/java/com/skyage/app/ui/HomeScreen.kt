@@ -345,7 +345,7 @@ private fun FlightCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PhaseBadge(view.phase)
+                PhaseBadge(view)
                 Spacer(Modifier.weight(1f))
                 AirlineBadge(view.flight.airlineIata, size = 22.dp)
                 Text(

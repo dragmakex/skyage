@@ -102,7 +102,7 @@ fun FlightDetailScreen(
             Spacer(Modifier.height(20.dp))
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                PhaseBadge(view.phase)
+                PhaseBadge(view)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     AirlineBadge(view.flight.airlineIata, size = 20.dp)
                     Text(
@@ -220,11 +220,15 @@ fun FlightDetailScreen(
             if (view.phase == FlightPhase.NO_DATA) {
                 SurfaceCard(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = noSignalCopy(
+                        text = when (view.feedStatus) {
+                            com.skyage.app.data.FeedStatus.CHECKING -> "Checking for a live position."
+                            com.skyage.app.data.FeedStatus.UNAVAILABLE -> "The feed could not be updated. This does not tell us whether the flight landed." +
+                                (view.lastSeenAt?.let { " Last heard ${heardWhen(it)}." } ?: "")
+                            com.skyage.app.data.FeedStatus.AVAILABLE -> noSignalCopy(
                             time = view.lastSeenAt?.let { heardWhen(it) },
                             remainingKm = view.remainingKm,
                             destCode = view.dest?.code,
-                        ),
+                        )},
                         style = MaterialTheme.typography.bodyMedium,
                         color = Sky.SecondaryLabel,
                     )
@@ -249,7 +253,7 @@ internal fun noSignalCopy(time: String?, remainingKm: Double?, destCode: String?
     time != null ->
         "Last heard $time, and nothing since. It may have landed, or flown out of receiver " +
             "coverage."
-    else -> "Not picked up yet. It may not have left, or it is out of receiver coverage."
+    else -> "No matching callsign in the latest update. The aircraft may be outside coverage or using a different callsign. Arrival is unknown."
 }
 
 /**

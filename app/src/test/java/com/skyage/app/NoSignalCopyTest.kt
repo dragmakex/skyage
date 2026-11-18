@@ -54,7 +54,7 @@ class NoSignalCopyTest {
     @Test
     fun `never seen reads differently from lost`() {
         assertEquals(
-            "Not picked up yet. It may not have left, or it is out of receiver coverage.",
+            "No matching callsign in the latest update. The aircraft may be outside coverage or using a different callsign. Arrival is unknown.",
             noSignalCopy(null, null, "DEL"),
         )
     }
