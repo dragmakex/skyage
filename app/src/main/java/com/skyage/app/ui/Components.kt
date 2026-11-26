@@ -28,6 +28,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,6 +57,7 @@ fun PhaseBadge(view: com.skyage.app.data.FlightView) {
         FlightPhase.AIRBORNE -> "IN AIR" to Sky.OnTime
         FlightPhase.ON_GROUND -> "ON GROUND" to Sky.Warn
         FlightPhase.NO_DATA -> com.skyage.app.data.signalLabel(view.feedStatus, view.lastSeenAt) to Sky.TertiaryLabel
+        FlightPhase.POSITION_ONLY -> "POSITION ONLY" to Sky.SecondaryLabel
         FlightPhase.LANDED -> "LANDED" to Sky.Accent
     }
     Row(
@@ -222,4 +226,24 @@ internal fun Wordmark(
                 ),
         )
     }
+}
+
+private val liveDataCredit = buildAnnotatedString {
+    append("Live data: ")
+    withLink(LinkAnnotation.Url("https://www.adsb.lol/")) { append("adsb.lol") }
+    append(" · ")
+    // The version lives in the linked licence; the visible line stays short.
+    withLink(LinkAnnotation.Url("https://opendatacommons.org/licenses/odbl/1-0/")) {
+        append("ODbL")
+    }
+}
+
+@Composable
+internal fun LiveDataAttribution(modifier: Modifier = Modifier) {
+    Text(
+        text = liveDataCredit,
+        style = MaterialTheme.typography.labelSmall,
+        color = Sky.SecondaryLabel,
+        modifier = modifier,
+    )
 }

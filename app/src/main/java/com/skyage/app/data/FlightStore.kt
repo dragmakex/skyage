@@ -103,33 +103,38 @@ internal fun writeAtomic(target: File, text: String) {
  * already writes JSON for the followed flights, but this cache is written on every poll and read
  * at startup, and a plain split keeps it testable off-device.
  */
-internal fun encodeSeen(seen: Map<String, LiveState>): String = seen.entries
+internal fun encodeSeen(seen: Map<String, LiveState>): String = "# adsb.lol\n" + seen.entries
     .mapNotNull { (key, s) ->
         val lat = s.lat ?: return@mapNotNull null
         val lon = s.lon ?: return@mapNotNull null
-        "$key|$lat|$lon|${if (s.onGround) 1 else 0}|${s.lastContact}"
+        val ground = when (s.onGround) { true -> "1"; false -> "0"; null -> "?" }
+        "$key|$lat|$lon|$ground|${s.lastContact}"
     }
     .joinToString("\n")
 
-internal fun decodeSeen(text: String): Map<String, LiveState> = text.lineSequence()
-    .mapNotNull { line ->
-        val p = line.split('|')
-        if (p.size < 5) return@mapNotNull null
-        val lat = p[1].toDoubleOrNull() ?: return@mapNotNull null
-        val lon = p[2].toDoubleOrNull() ?: return@mapNotNull null
-        val contact = p[4].toLongOrNull() ?: return@mapNotNull null
-        p[0] to LiveState(
-            icao24 = "",
-            callsign = p[0],
-            originCountry = "",
-            lat = lat,
-            lon = lon,
-            baroAltitudeM = null,
-            velocityMs = null,
-            headingDeg = null,
-            verticalRateMs = null,
-            onGround = p[3] == "1",
-            lastContact = contact,
-        )
-    }
-    .toMap()
+internal fun decodeSeen(text: String): Map<String, LiveState> {
+    // Untagged fixes came from the previous feed and must not acquire the new source's attribution.
+    if (text.lineSequence().firstOrNull() != "# adsb.lol") return emptyMap()
+    return text.lineSequence().drop(1)
+        .mapNotNull { line ->
+            val p = line.split('|')
+            if (p.size < 5) return@mapNotNull null
+            val lat = p[1].toDoubleOrNull() ?: return@mapNotNull null
+            val lon = p[2].toDoubleOrNull() ?: return@mapNotNull null
+            val contact = p[4].toLongOrNull() ?: return@mapNotNull null
+            p[0] to LiveState(
+                icao24 = "",
+                callsign = p[0],
+                originCountry = "",
+                lat = lat,
+                lon = lon,
+                baroAltitudeM = null,
+                velocityMs = null,
+                headingDeg = null,
+                verticalRateMs = null,
+                onGround = when (p[3]) { "1" -> true; "0" -> false; else -> null },
+                lastContact = contact,
+            )
+        }
+        .toMap()
+}

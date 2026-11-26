@@ -4,14 +4,17 @@ import com.skyage.app.geo.distanceKm
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
 /**
- * One flight the user has followed, logged with its route so it can be counted later.
+ * One flight the user has followed, logged so it can be shown and counted later.
  *
- * Only the day is meaningful: there is no schedule feed to say when a flight actually operated, so
- * the log records the day it was added and nothing pretends to know more.
+ * The date is the flight day the user chose when following it; there is no schedule feed, so the
+ * app stores the day rather than guessing it. Either end of the route may be blank when the user
+ * followed the flight without picking it; the trip is still a flight in the log, it just cannot
+ * contribute a route distance.
  */
 data class Trip(
     val date: Long,
@@ -37,7 +40,10 @@ internal fun decodeTrips(text: String): List<Trip> = text.lineSequence().mapNotN
     // Outside this range Instant.ofEpochMilli throws, and the log is read on every Voyage open.
     val date = p[0].toLongOrNull()?.takeIf { it in 946_684_800_000L..4_102_444_800_000L }
         ?: return@mapNotNull null
-    if (p[1].isBlank() || p[3].length != 3 || p[4].length != 3) return@mapNotNull null
+    // A blank end is a flight the user followed without a route; a wrong-shaped code is not.
+    if (p[1].isBlank()) return@mapNotNull null
+    if (p[3].isNotBlank() && p[3].length != 3) return@mapNotNull null
+    if (p[4].isNotBlank() && p[4].length != 3) return@mapNotNull null
     Trip(date = date, number = p[1], airlineIata = p[2], originIata = p[3], destIata = p[4])
 }
     // A repeated line is the same trip: counting it twice would inflate every total.
@@ -101,6 +107,39 @@ internal fun tripsIn(
         (month == null || tripMonth(it.date, zone) == month)
 }
 
+/** The flight log reads newest first; a same-day pair falls back to the flight number. */
+internal fun tripsNewestFirst(trips: List<Trip>): List<Trip> =
+    trips.sortedWith(
+        compareByDescending<Trip> { it.date }
+            .thenBy { it.number }
+            .thenBy { it.originIata }
+            .thenBy { it.destIata },
+    )
+
+/** Local noon on a chosen calendar day, so a date filter cannot straddle midnight. */
+internal fun localNoon(epochDay: Long, zone: ZoneId = ZoneId.systemDefault()): Long =
+    LocalDate.ofEpochDay(epochDay).atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+
+/** The flight day, printed in the reader's own calendar. */
+internal fun tripDateLabel(
+    date: Long,
+    zone: ZoneId = ZoneId.systemDefault(),
+    locale: Locale = Locale.getDefault(),
+): String = DateTimeFormatter.ofPattern("d MMM yyyy", locale)
+    .format(Instant.ofEpochMilli(date).atZone(zone))
+
+/**
+ * The route as one line of log copy: both codes when both are known, the one known code when only
+ * one is, and a plain sentence when the user followed the flight without a route.
+ */
+internal fun tripRouteLabel(trip: Trip): String = when {
+    trip.originIata.isNotBlank() && trip.destIata.isNotBlank() ->
+        "${trip.originIata} → ${trip.destIata}"
+    trip.originIata.isNotBlank() -> trip.originIata
+    trip.destIata.isNotBlank() -> trip.destIata
+    else -> "Route not set"
+}
+
 /** An airport the user has been through, and how many of the selected trips touched it. */
 data class AirportVisit(val code: String, val city: String, val country: String, val visits: Int)
 
@@ -119,7 +158,10 @@ data class VoyageStats(
  * rather than listed with a blank city.
  */
 internal fun voyageStats(trips: List<Trip>, airport: (String) -> Airport?): VoyageStats {
-    val codes = trips.flatMap { listOf(it.originIata, it.destIata) }.distinct()
+    val codes = trips
+        .flatMap { listOf(it.originIata, it.destIata) }
+        .filter { it.isNotBlank() }
+        .distinct()
     val resolved = codes.mapNotNull { code -> airport(code)?.let { code to it } }.toMap()
     val visits = codes
         .mapNotNull { code -> resolved[code]?.let { AirportVisit(code, it.city, it.country, 0) } }
@@ -128,6 +170,7 @@ internal fun voyageStats(trips: List<Trip>, airport: (String) -> Airport?): Voya
         }
         .sortedWith(compareByDescending<AirportVisit> { it.visits }.thenBy { it.code })
     val km = trips.sumOf { t ->
+        if (t.originIata.isBlank() || t.destIata.isBlank()) return@sumOf 0.0
         val from = airport(t.originIata)
         val to = airport(t.destIata)
         if (from != null && to != null) distanceKm(from.lat, from.lon, to.lat, to.lon) else 0.0

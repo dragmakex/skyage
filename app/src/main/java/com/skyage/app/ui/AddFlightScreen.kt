@@ -15,11 +15,17 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,7 +48,12 @@ import androidx.compose.ui.unit.dp
 import com.skyage.app.UiState
 import com.skyage.app.data.Airport
 import com.skyage.app.data.ParsedFlightNumber
+import com.skyage.app.data.localNoon
+import com.skyage.app.data.tripDateLabel
 import com.skyage.app.ui.theme.Sky
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 private enum class Slot { ORIGIN, DEST }
 
@@ -66,13 +77,14 @@ private val AirportSaver = listSaver<Airport?, Any?>(
     },
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddFlightScreen(
     state: UiState,
     onBack: () -> Unit,
     onSearchAirports: (String) -> Unit,
     onResolve: (String) -> ParsedFlightNumber?,
-    onSave: (ParsedFlightNumber, Airport?, Airport?) -> Boolean,
+    onSave: (ParsedFlightNumber, Airport?, Airport?, Long) -> Boolean,
     onDismissMessage: () -> Unit,
 ) {
     // Remembered across rotation: losing a half-typed flight to a screen turn is not acceptable.
@@ -80,6 +92,11 @@ fun AddFlightScreen(
     var origin by rememberSaveable(stateSaver = AirportSaver) { mutableStateOf<Airport?>(null) }
     var dest by rememberSaveable(stateSaver = AirportSaver) { mutableStateOf<Airport?>(null) }
     var slot by rememberSaveable { mutableStateOf<Slot?>(null) }
+    // The flight day, not the day the user happened to add it. Saved as an epoch day so rotation
+    // cannot lose the chosen date. Noon keeps the date filter from straddling a midnight.
+    var flightEpochDay by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    val flightDate = localNoon(flightEpochDay)
 
     val parsed = remember(numberText) { onResolve(numberText) }
     val scroll = rememberScrollState()
@@ -149,7 +166,14 @@ fun AddFlightScreen(
                 )
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
+
+            FlightDateField(
+                date = tripDateLabel(flightDate),
+                onClick = { showDatePicker = true },
+            )
+
+            Spacer(Modifier.height(12.dp))
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AirportSlot(
@@ -228,10 +252,68 @@ fun AddFlightScreen(
                 text = "Follow flight",
                 onClick = {
                     val p = parsed ?: return@GlassButton
-                    if (onSave(p, origin, dest)) onBack()
+                    if (onSave(p, origin, dest, flightDate)) onBack()
                 },
                 enabled = canSave,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+            )
+        }
+    }
+
+    if (showDatePicker) {
+        // Created only while the dialog is open, so reopening it starts from the current choice.
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = epochDayToPickerMillis(flightEpochDay),
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let {
+                            flightEpochDay = pickerMillisToEpochDay(it)
+                        }
+                        showDatePicker = false
+                    },
+                ) { Text("Done") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+            },
+        ) {
+            DatePicker(state = pickerState, showModeToggle = false)
+        }
+    }
+}
+
+/** Material's picker counts days in UTC; the chosen epoch day is the value stored in the trip. */
+private fun epochDayToPickerMillis(epochDay: Long): Long =
+    LocalDate.ofEpochDay(epochDay).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+private fun pickerMillisToEpochDay(millis: Long): Long =
+    Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+
+@Composable
+private fun FlightDateField(date: String, onClick: () -> Unit) {
+    SurfaceCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "FLIGHT DATE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Sky.TertiaryLabel,
+                )
+                Text(
+                    text = date,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Sky.Label,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            Icon(
+                Icons.Default.CalendarMonth,
+                contentDescription = null,
+                tint = Sky.SecondaryLabel,
             )
         }
     }

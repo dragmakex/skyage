@@ -1,13 +1,13 @@
 # Data sources
 
-Everything the app ships is either public domain, CC0, or the OpenSky Network under their terms.
-No asset is extracted from another app.
+Bundled public datasets remain public domain or CC0; live adsb.lol data is fetched at runtime
+under ODbL 1.0, not bundled as a dataset. No asset is extracted from another app.
 
 | What | Where it ships | Source | Licence |
 | --- | --- | --- | --- |
 | Airports (name, IATA/ICAO code, city, country, coordinates) | `app/src/main/assets/airports.dat` | [OurAirports](https://ourairports.com/data/) — `airports.csv` + `countries.csv` | Public domain |
 | Airlines (name, IATA → ICAO designator) | `app/src/main/assets/airlines.dat` | [Wikidata](https://www.wikidata.org) SPARQL: airlines with P229 (IATA) and P230 (ICAO) | CC0 |
-| Live aircraft positions | fetched at runtime from `https://opensky-network.org/api/states/all` | [OpenSky Network](https://opensky-network.org) | See their [terms](https://openskynetwork.org/about/terms-of-use) — commercial use needs a licence, research use requires a citation |
+| Live aircraft positions | fetched at runtime from `https://api.adsb.lol/v2/callsign/{callsigns}` | [adsb.lol](https://www.adsb.lol/) only | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/); commercial use permitted subject to its conditions |
 | Airline marks | *not shipped* | — | Airline logos are trademarks; the UI shows the IATA code in a tile instead |
 | Globe plate | `app/src/main/assets/globe_plate.jpg` (2048×1024, 208 KB) | [NASA GIBS](https://gibs.earthdata.nasa.gov/) — Blue Marble Next Generation, the MODIS 500 m mosaic, equirectangular (EPSG:4326) tiles at level 3 | Public domain (NASA imagery, no copyright); credit **NASA EOSDIS GIBS / Blue Marble Next Generation**. The same file is warped onto the route map for its land/sea split — one plate, one licence |
 | Voyage page grain | `app/src/main/assets/passport_grain.jpg` (1024×600, 236 KB) | [ambientCG Paper001](https://ambientcg.com/view?id=Paper001), a scanned white paper — colour map only, stretched to full contrast by `tools/BuildPassport.java` and drawn at 6 % alpha | CC0 1.0 (ambientCG, Lennart Demes); no attribution required, credited here anyway |
@@ -79,20 +79,68 @@ map is per-pixel, which keeps the source tile tileable; `ui/Imagery.kt` repeats 
 
 ## Attribution in the app
 
-There is none. The licence line was removed from the app at the owner's request, first from the
-flight list and then from the foot of the Voyage log, and the rule in this file's own header — that
-no asset comes from another app — is what makes the remaining credit short enough to live outside
-the product: OpenSky, NASA GIBS, OurAirports and Wikidata are named on the store listing and in this
-file. OpenSky's terms want attribution wherever their data appears, so that listing line is not
-decoration: it is the licence being honoured. Their research citation:
+Show one quiet source/licence line linking [adsb.lol](https://www.adsb.lol/) and
+[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) at the foot of flight detail. The globe
+and sheet header carry none. A store-listing credit alone does not replace the in-app line. Bundled
+imagery and dataset sources remain credited above.
 
-> Matthias Schäfer, Martin Strohmeier, Vincent Lenders, Ivan Martinovic and Matthias Wilhelm.
-> "Bringing Up OpenSky: A Large-scale ADS-B Sensor Network for Research".
-> In Proceedings of the 13th IEEE/ACM International Symposium on Information Processing in Sensor
-> Networks (IPSN), pages 83–94, April 2014.
+## Live requests, quota and transformation
+
+`data/AdsbLolClient.kt` queries `https://api.adsb.lol/v2/callsign/{callsigns}` with a comma-separated
+batch of followed ICAO callsigns, including numeric-padding aliases (for example `UAL1` and
+`UAL0001`). Matching and caching use normalized callsigns; only followed aircraft are returned.
+There is no global snapshot request, API key, backend or fallback provider. The anonymous public
+allowance is **500 requests/day per public IP**, shared by devices behind that address.
+
+The client respects case-insensitive `X-RateLimit-Remaining`, `X-RateLimit-Reset` (seconds until reset)
+and `Retry-After` (seconds or HTTP-date). A spent allowance blocks until reset, or a conservative
+15-minute fallback when reset is unavailable. A 429 cooldown is not erased by later missing
+headers. Manual refresh may bypass the callsign-set response cache but never a cooldown.
+
+The normalization algorithm in the shipped source is:
+
+1. Normalize aircraft callsigns and match followed callsigns, including numeric-padding aliases.
+2. Interpret response `now` as epoch milliseconds and `seen` / `seen_pos` as ages in seconds.
+   Include transport lag in position freshness. Accept coordinates only when valid and position
+   age is between 0 and 60 seconds inclusive. Missing, invalid or stale coordinates clear both
+   coordinates; retain the aircraft identity and last-message time, without inventing a position
+   from an estimated `lastPosition` field.
+3. With coordinates, `lastContact` is the position epoch time derived from `seen_pos`; without
+   coordinates, it is the last-message epoch time derived from `seen`. Stored timestamps are
+   epoch seconds, not a newly assigned refresh time.
+4. Convert altitude feet to metres (`× 0.3048`), groundspeed knots to metres/second
+   (`× 1852 / 3600`) and vertical rate feet/minute to metres/second (`× 0.3048 / 60`). Numeric
+   `alt_baro` means airborne, `"ground"` means on ground, and missing ground evidence is `null`,
+   never an invented `false`. A fresh positioned aircraft with unknown ground state is shown as
+   **POSITION ONLY**.
+5. Persist only fresh positioned fixes in `last-seen.dat`, pruned to followed callsigns. Preserve
+   the fix timestamp and ground state (`0`, `1`, or `?` for unknown). Removing a followed callsign
+   prunes this last-seen cache, not its historical Voyage entry.
+   The cache begins with `# adsb.lol`. Untagged legacy last-heard hints are ignored on load and
+   replaced after a successful refresh so earlier observations are not attributed to adsb.lol.
+   This deliberate cache invalidation does not delete followed flights or Voyage history.
+
+Requests disclose queried aircraft callsigns, public IP address and User-Agent to adsb.lol;
+they do not upload private logs, airport searches or device location. See `../PRIVACY.md`.
+
+## ODbL derivative-database release gate
+
+ODbL 1.0 permits commercial use; it is not a no-obligations licence. Attribution, share-alike and
+access requirements may apply depending on how a derivative database is used or distributed.
+Before release, review those obligations for the normalized provider fields and followed-only
+last-seen cache. For the ODbL §4.6 alternative, the reproducible alteration method is the algorithm
+above and the shipped implementation in `data/AdsbLolClient.kt` and `data/FlightStore.kt`, published
+in the [Skyage repository](https://github.com/dragmakex/skyage) under
+`app/src/main/java/com/skyage/app/`. Keep the distributed version's source available so the
+alterations can be understood and reproduced from the source database.
+
+This describes the transformation-method alternative, not a determination that every release
+has satisfied §4.6 or other legal obligations. It is not legal clearance and does not assert that
+users must publish their private flight histories. Treat the obligation review as a release gate.
 
 ## Live data caveats
 
-ADS-B positions are radio observations: they can lag, drift, or go missing, and they say nothing
-about schedules, gates or delays. The app only claims what the feed proves, which is why progress
-is withheld when the aircraft is more than 400 km off the great-circle route.
+ADS-B positions are best-effort radio observations: they can lag, drift or go missing, with known
+regional receiver-coverage gaps and no guarantee of availability or globally reliable coverage.
+They say nothing about schedules, gates or delays. The app only claims what the feed proves;
+route-match progress is withheld for a doubtful detour, not merely any 400 km great-circle offset.

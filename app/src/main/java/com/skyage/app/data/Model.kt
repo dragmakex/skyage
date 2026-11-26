@@ -48,9 +48,21 @@ data class LiveState(
     val velocityMs: Double?,
     val headingDeg: Double?,
     val verticalRateMs: Double?,
-    val onGround: Boolean,
+    val onGround: Boolean?,
+    /** Position observation time when positioned; otherwise the last message time, in epoch seconds. */
     val lastContact: Long,
 )
+
+/** A fresh message without fresh coordinates is not a live position. */
+internal fun LiveState.hasFreshPosition(nowSeconds: Long): Boolean =
+    lat != null && lon != null && lastContact > 0 &&
+        nowSeconds - lastContact in 0..MAX_POSITION_AGE_SECONDS
+
+/** Missing coordinates from a newer message cannot hide a still-fresh position for the same flight. */
+internal fun livePositions(states: Collection<LiveState>, nowSeconds: Long): Map<String, LiveState> =
+    states.filter { it.hasFreshPosition(nowSeconds) }
+        .sortedBy { it.lastContact }
+        .associateBy { callsignKey(it.callsign) }
 
 /**
  * Mirrors the status vocabulary recovered from the app's Badge.Status.* strings:
@@ -59,7 +71,7 @@ data class LiveState(
  * We can only prove GROUND/AIR from ADS-B, so [DERIVED_LIVE] carries the honest subset and
  * the finer states stay reserved for a schedule-aware data source.
  */
-enum class FlightPhase { NO_DATA, ON_GROUND, AIRBORNE, LANDED }
+enum class FlightPhase { NO_DATA, POSITION_ONLY, ON_GROUND, AIRBORNE, LANDED }
 
 /** How close the last fix must be to the destination airport to call a missing flight landed. */
 const val ARRIVAL_RADIUS_KM = 25.0
@@ -86,9 +98,10 @@ fun arrivedAt(last: LiveState?, dest: Airport?, radiusKm: Double = ARRIVAL_RADIU
 internal fun phaseFor(live: LiveState?, landed: Boolean): FlightPhase = when {
     live == null && landed -> FlightPhase.LANDED
     live == null -> FlightPhase.NO_DATA
-    live.onGround && landed -> FlightPhase.LANDED
-    live.onGround -> FlightPhase.ON_GROUND
-    else -> FlightPhase.AIRBORNE
+    live.onGround == true && landed -> FlightPhase.LANDED
+    live.onGround == true -> FlightPhase.ON_GROUND
+    live.onGround == false -> FlightPhase.AIRBORNE
+    else -> FlightPhase.POSITION_ONLY
 }
 
 /** A failed request is not evidence about any particular aircraft. */

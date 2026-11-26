@@ -68,9 +68,6 @@ import com.skyage.app.ui.theme.MarkDisplay
 import com.skyage.app.ui.theme.Sky
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * Main screen: the whole world behind, followed flights in a glass sheet over it. The sheet peeks
@@ -108,7 +105,9 @@ fun HomeScreen(
             sheetShadowElevation = 0.dp,
             sheetTonalElevation = 0.dp,
             sheetSwipeEnabled = true,
-            sheetContent = { FlightsSheet(state, onAdd, onOpen, onVoyage) },
+            sheetContent = {
+                FlightsSheet(state, onAdd, onOpen, onVoyage)
+            },
         ) { _ ->
             // Inner padding is ignored on purpose: the map runs edge to edge and under the sheet.
             Box(Modifier.fillMaxSize()) {
@@ -158,13 +157,6 @@ private fun StatusPill(state: UiState, onRefresh: () -> Unit, modifier: Modifier
     ) {
         Column(Modifier.weight(1f)) {
             Wordmark(Modifier.padding(top = 10.dp, bottom = 6.dp))
-            Text(
-                text = state.lastUpdate?.let {
-                    "Updated ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it))}"
-                } ?: if (state.refreshing) "Updating…" else "Live traffic",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Sky.SecondaryLabel,
-            )
         }
         // The glyph turns only while a request is actually out, and the turning stops with it, so
         // a still circle means the sheet is showing the newest snapshot the app has.
@@ -436,6 +428,8 @@ internal fun liveSummary(view: FlightView): String {
             (speed * 3.6).toInt(),
         )
         alt != null -> "%,d ft".format((alt * 3.28084).toInt())
-        else -> "Airborne"
+        speed != null -> "%,d km/h".format((speed * 3.6).toInt())
+        live.onGround == false -> "Airborne"
+        else -> "Ground status unknown"
     }
 }

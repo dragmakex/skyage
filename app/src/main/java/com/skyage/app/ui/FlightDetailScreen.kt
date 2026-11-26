@@ -235,6 +235,9 @@ fun FlightDetailScreen(
                 }
             }
 
+            // The one attribution in the app: at the foot of the flight screen, not on the globe.
+            LiveDataAttribution(Modifier.padding(top = 24.dp))
+
             Spacer(Modifier.height(32.dp))
         }
     }

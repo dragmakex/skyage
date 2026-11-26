@@ -4,16 +4,21 @@ import com.skyage.app.data.Airport
 import com.skyage.app.data.Trip
 import com.skyage.app.data.decodeTrips
 import com.skyage.app.data.encodeTrips
+import com.skyage.app.data.localNoon
+import com.skyage.app.data.tripDateLabel
 import com.skyage.app.data.tripDays
 import com.skyage.app.data.tripKey
 import com.skyage.app.data.tripMonths
+import com.skyage.app.data.tripRouteLabel
 import com.skyage.app.data.tripYears
 import com.skyage.app.data.tripsByYear
 import com.skyage.app.data.tripsIn
+import com.skyage.app.data.tripsNewestFirst
 import com.skyage.app.data.voyageStats
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -186,5 +191,53 @@ class VoyageTest {
     @Test
     fun `flights per year come out oldest first and only for years with flights`() {
         assertEquals(listOf(2025 to 1, 2026 to 2), tripsByYear(trips, zone))
+    }
+
+    @Test
+    fun `the log reads newest first`() {
+        assertEquals(
+            listOf("KL101", "KL100", "UA200"),
+            tripsNewestFirst(trips).map { it.number },
+        )
+    }
+
+    @Test
+    fun `the log prints the chosen flight day`() {
+        assertEquals("4 Mar 2026", tripDateLabel(date(2026, 3, 4), zone, Locale.ENGLISH))
+        val chosen = LocalDate.of(2026, 11, 27).toEpochDay()
+        assertEquals("27 Nov 2026", tripDateLabel(localNoon(chosen, zone), zone, Locale.ENGLISH))
+    }
+
+    @Test
+    fun `a route prints both known codes or the one that is known`() {
+        assertEquals("AMS → LHR", tripRouteLabel(trips[0]))
+        assertEquals("AMS", tripRouteLabel(trips[0].copy(destIata = "")))
+        assertEquals("LHR", tripRouteLabel(trips[0].copy(originIata = "")))
+        assertEquals("Route not set", tripRouteLabel(trips[0].copy(originIata = "", destIata = "")))
+    }
+
+    @Test
+    fun `a flight followed without a route still round-trips`() {
+        val trip = Trip(date(2026, 5, 1), "UA1", "UA", "", "")
+        assertEquals(listOf(trip), decodeTrips(encodeTrips(listOf(trip))))
+    }
+
+    @Test
+    fun `a flight without a route counts as a flight but no airport`() {
+        val stats = voyageStats(listOf(Trip(date(2026, 1, 1), "ZZ1", "ZZ", "", ""))) { lookups[it] }
+        assertEquals(1, stats.flights)
+        assertEquals(0, stats.airports)
+        assertEquals(0, stats.countries)
+        assertEquals(0.0, stats.km, 0.001)
+        assertEquals(emptyList<String>(), stats.visits.map { it.code })
+    }
+
+    @Test
+    fun `a one-ended route counts the known airport`() {
+        val stats = voyageStats(listOf(Trip(date(2026, 1, 1), "KL1", "KL", "AMS", ""))) { lookups[it] }
+        assertEquals(1, stats.flights)
+        assertEquals(1, stats.airports)
+        assertEquals(listOf("AMS"), stats.visits.map { it.code })
+        assertEquals(0.0, stats.km, 0.001)
     }
 }

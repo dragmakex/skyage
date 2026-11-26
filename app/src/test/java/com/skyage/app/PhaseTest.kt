@@ -5,6 +5,8 @@ import com.skyage.app.data.FlightPhase
 import com.skyage.app.data.LiveState
 import com.skyage.app.data.arrivedAt
 import com.skyage.app.data.phaseFor
+import com.skyage.app.data.hasFreshPosition
+import com.skyage.app.data.livePositions
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -64,5 +66,42 @@ class PhaseTest {
             FlightPhase.NO_DATA,
             verdict(live = null, last = state(41.0, -69.0, onGround = false), dest = lhr),
         )
+    }
+
+    @Test
+    fun `a positioned aircraft with unknown ground status is not called airborne or landed`() {
+        val live = state(40.65, -73.79, onGround = false).copy(onGround = null)
+        assertEquals(FlightPhase.POSITION_ONLY, verdict(live, null, jfk))
+    }
+
+    @Test
+    fun `a position stays live through the sixty second boundary`() {
+        val fix = state(41.0, -69.0, onGround = false)
+        assertEquals(true, fix.hasFreshPosition(fix.lastContact))
+        assertEquals(true, fix.hasFreshPosition(fix.lastContact + 60))
+        assertEquals(false, fix.hasFreshPosition(fix.lastContact + 61))
+    }
+
+    @Test
+    fun `future and missing timestamps cannot establish a fresh fix`() {
+        val fix = state(41.0, -69.0, onGround = false)
+        assertEquals(false, fix.hasFreshPosition(fix.lastContact - 1))
+        assertEquals(false, fix.copy(lastContact = 0).hasFreshPosition(0))
+    }
+
+    @Test
+    fun `a current message without both coordinates is not a live position`() {
+        val fix = state(41.0, -69.0, onGround = false)
+        assertEquals(false, fix.copy(lat = null).hasFreshPosition(fix.lastContact))
+        assertEquals(false, fix.copy(lon = null).hasFreshPosition(fix.lastContact))
+    }
+
+    @Test
+    fun `a newer positionless alias cannot hide a fresh fix`() {
+        val fix = state(41.0, -69.0, onGround = false)
+        val message = fix.copy(callsign = "KLM0641", lat = null, lon = null, lastContact = fix.lastContact + 1)
+        val live = livePositions(listOf(fix, message), fix.lastContact + 2)
+        assertEquals(fix, live["KLM641"])
+        assertEquals(emptyMap<String, LiveState>(), livePositions(listOf(fix), fix.lastContact + 61))
     }
 }

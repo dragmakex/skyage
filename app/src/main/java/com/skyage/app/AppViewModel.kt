@@ -14,7 +14,10 @@ import com.skyage.app.data.FeedStatus
 import com.skyage.app.data.callsignKey
 import com.skyage.app.data.Notice
 import com.skyage.app.data.offRoute
-import com.skyage.app.data.OpenSkyClient
+import com.skyage.app.data.AdsbLolClient
+import com.skyage.app.data.hasFreshPosition
+import com.skyage.app.data.livePositions
+import com.skyage.app.data.MAX_POSITION_AGE_SECONDS
 import com.skyage.app.data.ParsedFlightNumber
 import com.skyage.app.data.phaseFor
 import com.skyage.app.data.TrackedFlight
@@ -36,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 
 data class UiState(
     val ready: Boolean = false,
@@ -52,7 +56,7 @@ data class UiState(
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val bundled = BundledData(app.assets)
     private val store = FlightStore(app)
-    private val liveClient = OpenSkyClient()
+    private val liveClient = AdsbLolClient()
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -64,6 +68,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var tracked: List<TrackedFlight> = emptyList()
     private var trips: List<Trip> = emptyList()
     private var searchJob: Job? = null
+    private var positionExpiryJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -85,7 +90,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(refreshing = true) }
             try {
                 val states = try {
-                    liveClient.snapshot(force = force)
+                    liveClient.snapshot(tracked.map { it.callsign }, force = force)
                 } catch (e: Exception) {
                     // Only a connection that never opened is worth a second ask: a DNS answer
                     // cached negative during a VPN or Wi-Fi/LTE handoff clears in a second or two.
@@ -93,11 +98,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     // the retry would spend another credit to hear the same refusal.
                     if (!isConnectionFailure(e)) throw e
                     delay(2_000)
-                    liveClient.snapshot(force = true)
+                    liveClient.snapshot(tracked.map { it.callsign }, force = true)
                 }
                 feedStatus = FeedStatus.AVAILABLE
-                lastLive = states.sortedBy { it.lastContact }.associateBy { callsignKey(it.callsign) }
+                lastLive = livePositions(states, System.currentTimeMillis() / 1000)
                 lastKnown.putAll(lastLive)
+                expireLivePositions()
                 // Bounded by the followed flights, so this cannot grow without limit.
                 val followed = tracked.map { callsignKey(it.callsign) }.toSet()
                 val keep = lastKnown.filterKeys { it in followed }
@@ -111,6 +117,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 feedStatus = FeedStatus.UNAVAILABLE
                 lastLive = emptyMap()
                 // The notice is the whole report: a shipping build says nothing in logcat, and a
@@ -122,6 +129,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         views = buildViews(),
                     )
                 }
+            }
+        }
+    }
+
+    private fun expireLivePositions() {
+        positionExpiryJob?.cancel()
+        positionExpiryJob = viewModelScope.launch {
+            // Quota backoff may outlast a position. Expire its live status without spending a request.
+            while (lastLive.isNotEmpty()) {
+                val expiresAt = (lastLive.values.minOf { it.lastContact } + MAX_POSITION_AGE_SECONDS + 1) * 1000
+                delay((expiresAt - System.currentTimeMillis()).coerceAtLeast(1))
+                val nowSeconds = System.currentTimeMillis() / 1000
+                lastLive = lastLive.filterValues { it.hasFreshPosition(nowSeconds) }
+                _state.update { it.copy(views = buildViews()) }
             }
         }
     }
@@ -153,7 +174,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearSearch() = _state.update { it.copy(airportQuery = "", airportResults = emptyList()) }
 
-    fun addFlight(parsed: ParsedFlightNumber, origin: Airport?, dest: Airport?): Boolean {
+    fun addFlight(
+        parsed: ParsedFlightNumber,
+        origin: Airport?,
+        dest: Airport?,
+        flightDate: Long,
+    ): Boolean {
         val key = listOf(parsed.callsign, origin?.code ?: "", dest?.code ?: "").joinToString("|")
         if (tracked.any { it.key == key }) {
             _state.update {
@@ -172,19 +198,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             addedAt = System.currentTimeMillis(),
         )
         tracked = tracked + flight
-        // Only a flight with both ends known can be counted as a place visited.
-        if (origin != null && dest != null) {
-            val trip = Trip(
-                date = flight.addedAt,
-                number = flight.number,
-                airlineIata = flight.airlineIata,
-                originIata = origin.code,
-                destIata = dest.code,
-            )
-            if (trips.none { tripKey(it) == tripKey(trip) }) {
-                trips = trips + trip
-                viewModelScope.launch(Dispatchers.IO) { store.saveTrips(trips) }
-            }
+        // Every followed flight enters the log, route or no route: the log is the list of flights
+        // the user added, and an unknown airport end is stored blank instead of dropping the row.
+        val trip = Trip(
+            date = flightDate,
+            number = flight.number,
+            airlineIata = flight.airlineIata,
+            originIata = origin?.code ?: "",
+            destIata = dest?.code ?: "",
+        )
+        if (trips.none { tripKey(it) == tripKey(trip) }) {
+            trips = trips + trip
+            viewModelScope.launch(Dispatchers.IO) { store.saveTrips(trips) }
         }
         viewModelScope.launch(Dispatchers.IO) { store.save(tracked) }
         _state.update { it.copy(views = buildViews(), trips = trips, message = null) }
@@ -208,9 +233,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val origin = bundled.airportByCode(f.originIata)
             val dest = bundled.airportByCode(f.destIata)
             val key = callsignKey(f.callsign)
-            val live = lastLive[key]
-            // Without a live state, the last one we saw still says where it went: that is the
-            // difference between a flight that landed and one that flew out of coverage.
+            val live = lastLive[key]?.takeIf { it.hasFreshPosition(System.currentTimeMillis() / 1000) }
+            // A positionless or stale response must not erase the last genuinely observed fix.
             val known = if (live == null) lastKnown[key] else null
             val fix = live ?: known
             val routeKm = if (origin != null && dest != null) {

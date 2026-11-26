@@ -4,6 +4,70 @@ The release build is signed from a key that is not in this repo, and shrunk by R
 configured in `app/build.gradle.kts`; this file records how they are set up and what they measured
 on the last run, so the numbers have a date and a machine instead of being folklore.
 
+## adsb.lol cutover (2026-11-24)
+
+The only live provider is adsb.lol. Requests batch followed callsigns and numeric-padding aliases;
+there is no fallback provider, key or backend. Remaining/reset/retry headers govern request pacing
+and cooldown, including forced refresh. Positions expire locally after 60 seconds without spending
+an extra request. Unknown ground status is POSITION ONLY, not a claim that an aircraft is airborne.
+
+Verification:
+
+- `./gradlew --offline :app:assembleDebug :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease`
+  succeeded. All 170 tests across 25 suites passed, with no failures, errors or skipped tests.
+  Coverage includes provider unit conversions, missing/stale fields, aliases, request scope,
+  batching, cancellation, relative quota reset, Retry-After and force-resistant cooldown.
+- The release APK passed `apksigner verify`; the release AAB was built with R8/resource shrinking.
+- Updated the existing debug app on `emulator-5554` (Pixel_10, Android 17/API 37). Followed the
+  real flight BA2203 through the form without entering a route; the expanded sheet showed IN AIR
+  and the detail displayed live telemetry. The stored fix began with `# adsb.lol` and retained
+  the observation timestamp. A separate live API request confirmed the same transponder and
+  32,000 ft altitude; speed samples were taken at different times, not treated as exact equality.
+- UI Automator dumps in `/data/local/tmp` showed linked source/licence text at the foot of flight
+  detail; the globe and sheet header carry none. Layout evidence is node bounds, not an aesthetic
+  or TalkBack judgement.
+- After correcting the attribution placement, rebuilt debug/release APKs and the AAB successfully.
+  A final UI dump confirmed one attribution line at the foot of flight detail.
+
+The smoke test backed up emulator files first. Its temporary followed flight was removed and
+the pre-test cache and Voyage bytes were restored and compared afterward; no route was entered
+and no Voyage trip was added. The migration intentionally ignores untagged old-provider hints, rather
+than attributing them to adsb.lol. Followed flights and Voyage history retain their existing format.
+
+Limits: runtime smoke used the debug APK on API 37, not a Play-installed release, Android 16 image
+or physical device. Network failure and rate limits are exercised by deterministic transport tests,
+not by exhausting the public API. Best-effort coverage gaps and the ODbL derivative-database review
+in `DATA-SOURCES.md` remain release considerations; this cutover is not production certification.
+
+## SDK 36 migration (2026-11-24)
+
+The app compiles against and targets API 36; minimum SDK remains 26. Android Gradle Plugin is
+8.10.1, which supports API 36, with the existing Gradle 8.13 and JDK 17. No SDK compatibility
+suppression or platform behavior opt-outs were added.
+
+Verification:
+
+- `./gradlew :app:assembleDebug :app:testDebugUnitTest :app:assembleRelease :app:bundleRelease`
+  succeeded. The first offline attempt could not resolve the updated plugin; the successful run
+  fetched the required build tooling online.
+- 128 unit tests across 24 suites passed, with no failures, errors or skipped tests.
+- `aapt2 dump badging` confirmed compile/target SDK 36 in the release APK; `apksigner verify`
+  succeeded. The build warned that `libandroidx.graphics.path.so` could not be stripped and was
+  packaged unchanged.
+- Updated the existing debug install in place on `emulator-5554` (Pixel_10, Android 17/API 37,
+  1080 x 2424, density 420). Package inspection confirmed target SDK 36. Home, the follow form
+  and Voyage were inspected using UI Automator dumps in `/data/local/tmp`.
+- Entered `BA286` character by character; the field retained it across portrait to landscape
+  and back. System edge-back gestures returned both the follow form and Voyage to Home.
+- Home's icon controls remained inside the display with 126 x 126 px bounds (48 dp at density
+  420). Layout evidence is accessibility bounds, not an aesthetic judgement.
+
+Limits: runtime checks used the debug APK on API 37, not an Android 16/API 36 image or a physical
+device. The minified release artifacts were built and the APK signature checked, but not installed
+in this pass. No new flight or trip was saved and no store files were seeded. Cold-start timing,
+live-flight correctness, TalkBack and predictive-back animation quality were not verified here.
+The older measurements below are historical, not measurements of this migration.
+
 ## The upload key
 
 ```bash

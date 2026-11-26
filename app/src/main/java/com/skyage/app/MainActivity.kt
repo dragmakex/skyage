@@ -79,7 +79,7 @@ private fun SkyageRoot(vm: AppViewModel) {
     var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.Home) }
 
     // Keep the live snapshot fresh while the UI is on screen, and only then: a background poll
-    // spends the day's anonymous credit on positions nobody is looking at. The gate is explicit
+    // spends the day's anonymous requests on positions nobody is looking at. The gate is explicit
     // because a bare effect keeps ticking behind the launcher on any device that does not freeze
     // cached processes.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -136,8 +136,8 @@ private fun SkyageRoot(vm: AppViewModel) {
                 onBack = { screen = Screen.Home },
                 onSearchAirports = { vm.searchAirports(it) },
                 onResolve = { vm.resolve(it) },
-                onSave = { parsed, origin, dest ->
-                    val ok = vm.addFlight(parsed, origin, dest)
+                onSave = { parsed, origin, dest, flightDate ->
+                    val ok = vm.addFlight(parsed, origin, dest, flightDate)
                     if (ok) vm.refresh()
                     ok
                 },

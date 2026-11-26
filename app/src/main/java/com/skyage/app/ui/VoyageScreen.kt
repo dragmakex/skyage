@@ -4,9 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,19 +32,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.skyage.app.data.Airport
 import com.skyage.app.data.Trip
+import com.skyage.app.data.tripDateLabel
 import com.skyage.app.data.tripMonths
+import com.skyage.app.data.tripRouteLabel
 import com.skyage.app.data.tripYears
 import com.skyage.app.data.tripsByYear
 import com.skyage.app.data.tripsIn
+import com.skyage.app.data.tripsNewestFirst
 import com.skyage.app.data.voyageStats
+import com.skyage.app.geo.distanceKm
 import com.skyage.app.ui.passport.PassportPage
 import com.skyage.app.ui.theme.Sky
 import java.time.Month
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** Keeps a nullable Int filter across a rotation; the default saver cannot hold null. */
 private val NullableIntSaver = Saver<Int?, Int>(save = { it ?: -1 }, restore = { if (it < 0) null else it })
@@ -73,6 +80,7 @@ fun VoyageScreen(
     val shown = remember(trips, year, selectedMonth) { tripsIn(trips, year, selectedMonth) }
     val stats = remember(shown, byCode) { voyageStats(shown) { byCode[it] } }
     val perYear = remember(shown) { tripsByYear(shown) }
+    val log = remember(shown) { tripsNewestFirst(shown) }
     GlassScaffold(
         backdrop = Modifier.paperGrain(),
         // The page prints its own name; a second one in the bar would be the same word twice.
@@ -87,7 +95,7 @@ fun VoyageScreen(
                 item {
                     CenteredMessage(
                         title = "Nothing logged yet",
-                        body = "Follow a flight with a departure and destination to start your log.",
+                        body = "Follow a flight to start your log.",
                         modifier = Modifier.padding(top = 48.dp),
                     )
                 }
@@ -95,7 +103,10 @@ fun VoyageScreen(
             }
 
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                ) {
                     item { FilterPill("All years", year == null) { year = null } }
                     items(years) { y -> FilterPill("$y", year == y) { year = y } }
                 }
@@ -103,7 +114,10 @@ fun VoyageScreen(
 
             if (months.size > 1) {
                 item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    ) {
                         item { FilterPill("All months", selectedMonth == null) { month = null } }
                         items(months) { m ->
                             FilterPill(m.monthShort(), selectedMonth == m) { month = m }
@@ -114,17 +128,16 @@ fun VoyageScreen(
 
             item { PassportPage(stats, perYear, trips, airports) }
 
-            item {
-                // The log only knows the day a flight was added, and it says so rather than
-                // implying it knows the day the flight operated.
-                Text(
-                    text = "AIRPORTS ON THESE ROUTES\n" +
-                        "Only flights followed with both airports are logged. Dates are when you followed them.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Sky.TertiaryLabel,
-                    modifier = Modifier.padding(start = 4.dp, top = 2.dp),
-                )
+            item { SectionHeading(title = "✈️ Flight log") }
+
+            itemsIndexed(
+                log,
+                key = { _, trip -> "${trip.date}|${trip.number}|${trip.originIata}|${trip.destIata}" },
+            ) { index, trip ->
+                FlightLogRow(trip = trip, airports = byCode, index = index)
             }
+
+            item { SectionHeading(title = "🏢 Airports") }
 
             itemsIndexed(stats.visits, key = { _, visit -> visit.code }) { index, visit ->
                 SurfaceCard(modifier = Modifier.fillMaxWidth().appear(index)) {
@@ -153,21 +166,99 @@ fun VoyageScreen(
     }
 }
 
+/**
+ * A section reads as a new group before its rows start: a hairline and a named title. The
+ * reference app groups its flight list the same way; the type and rule here are ours.
+ */
+@Composable
+private fun SectionHeading(title: String) {
+    Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Sky.TileBorder))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            color = Sky.Label,
+            modifier = Modifier.padding(start = 4.dp, top = 12.dp),
+        )
+    }
+}
+
 @Composable
 private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit) {
     val fill by animateColorAsState(if (selected) Sky.AccentDeep else Sky.Fill, tween(240), label = "filter fill")
-    Text(
-        text = label.uppercase(),
-        style = MaterialTheme.typography.labelLarge,
-        color = if (selected) Sky.Label else Sky.SecondaryLabel,
+    Box(
         modifier = Modifier
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(vertical = 4.dp)
+            .height(48.dp)
             .clip(CircleShape)
             .background(fill)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    )
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label.uppercase(),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) Sky.Label else Sky.SecondaryLabel,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** One row of the flight log: the airline, the number, the route, the flight day, its length. */
+@Composable
+private fun FlightLogRow(trip: Trip, airports: Map<String, Airport>, index: Int) {
+    val origin = airports[trip.originIata]
+    val dest = airports[trip.destIata]
+    val places = listOfNotNull(
+        origin?.city?.takeIf { it.isNotBlank() },
+        dest?.city?.takeIf { it.isNotBlank() },
+    ).distinct().joinToString(" · ")
+    val km = if (origin != null && dest != null) {
+        distanceKm(origin.lat, origin.lon, dest.lat, dest.lon).takeIf { it > 0.0 }
+    } else {
+        null
+    }
+    val detail = listOfNotNull(
+        places.takeIf { it.isNotEmpty() },
+        km?.let { "%,d km".format(it.roundToInt()) },
+    ).joinToString(" · ")
+
+    SurfaceCard(modifier = Modifier.fillMaxWidth().appear(index)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            AirlineBadge(iata = trip.airlineIata, size = 38.dp)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = trip.number,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Sky.Label,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = tripDateLabel(trip.date),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Sky.TertiaryLabel,
+                    )
+                }
+                Text(
+                    text = tripRouteLabel(trip),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Sky.Label,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                if (detail.isNotEmpty()) {
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Sky.SecondaryLabel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+        }
+    }
 }
 
 private fun Int.monthShort(): String =
