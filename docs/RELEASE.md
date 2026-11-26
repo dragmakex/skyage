@@ -4,6 +4,36 @@ The release build is signed from a key that is not in this repo, and shrunk by R
 configured in `app/build.gradle.kts`; this file records how they are set up and what they measured
 on the last run, so the numbers have a date and a machine instead of being folklore.
 
+## Lint and write-path fixes (2026-11-26)
+
+Lint joined CI alongside `assembleRelease`, and the pass it found was fixed rather than baselined:
+
+- `ui/Globe.kt` guarded the AGSL plate draw at the call site as well as at construction, so the
+  API-33 requirement is visible where the call happens and older devices keep the ocean gradient.
+- `writeAtomic` now stages and `Files.move`s with `ATOMIC_MOVE`/`REPLACE_EXISTING`, falling back to
+  a plain move, and deletes the staged file on any failure; a failed write no longer leaves a
+  `.tmp` beside the store.
+- Detail navigation no longer writes `screen` from inside composition; it moves in a
+  `LaunchedEffect` keyed on the flight key.
+- The live-data cache is read on IO and merged on the main thread, instead of mutating the shared
+  map from the IO block.
+- Lint's modifier-order, monochrome-icon and autoboxing findings were fixed; the one `ObsoleteSdkInt`
+  warning that remains is a deliberate `tools:ignore` on the adaptive icon, because minSdk is 26 and
+  the file stays in `mipmap-anydpi-v26` so AAPT keeps resolving `@mipmap/ic_launcher`.
+
+Verification:
+
+- `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleRelease` succeeded; Lint reported no
+  errors. 181 tests across 26 suites passed.
+
+## Share a flight (2026-11-26)
+
+The detail screen gained a share action that opens the system chooser with a plain-text summary
+built by `flightShareText` from the same facts the screen prints, and nothing more: the route the
+user typed, the progress and remaining distance the route allows, and the altitude and speed only
+while a live fix is fresh. `FlightShareTest` pins the live, no-fix, no-route, unknown-airline and
+changed-route cases.
+
 ## adsb.lol cutover (2026-11-24)
 
 The only live provider is adsb.lol. Requests batch followed callsigns and numeric-padding aliases;

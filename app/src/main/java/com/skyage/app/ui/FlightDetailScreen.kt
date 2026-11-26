@@ -1,5 +1,6 @@
 package com.skyage.app.ui
 
+import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.skyage.app.data.Airport
 import com.skyage.app.data.FlightPhase
@@ -54,6 +57,7 @@ fun FlightDetailScreen(
     LaunchedEffect(view.flight.key) {
         reveal.animateTo(1f, tween(760, delayMillis = 120, easing = LinearOutSlowInEasing))
     }
+    val context = LocalContext.current
     GlassScaffold(
         topBar = {
             GlassTopBar(
@@ -64,6 +68,18 @@ fun FlightDetailScreen(
                     icon = Icons.Default.Refresh,
                     contentDescription = "Refresh",
                     onClick = onRefresh,
+                    size = 44.dp,
+                )
+                GlassIconButton(
+                    icon = Icons.Default.Share,
+                    contentDescription = "Share",
+                    onClick = {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, flightShareText(view))
+                        }
+                        context.startActivity(Intent.createChooser(send, null))
+                    },
                     size = 44.dp,
                 )
                 GlassIconButton(

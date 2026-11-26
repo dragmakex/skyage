@@ -15,6 +15,8 @@ globe, with a slidable Liquid Glass sheet holding the list.
   aircraft is more than 400 km off your line (a callsign is not route-unique).
 - **Liquid Glass UI** — real backdrop blur (Haze) plus a four-pass edge treatment: tint, refraction
   band, specular rim, drop shadow.
+- **Share a flight** from the detail screen as plain text: the route, the progress and the telemetry
+  the feed proves, and nothing it does not.
 - Flights and Voyage history persist locally. Foreground refreshes adapt to the provider's quota
   and cooldown headers; manual refresh never bypasses a cooldown.
 
