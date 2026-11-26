@@ -240,6 +240,7 @@ fun Modifier.nightBackdrop(): Modifier = drawBehind {
  */
 @Composable
 fun GlassScaffold(
+    modifier: Modifier = Modifier,
     backdrop: Modifier = Modifier,
     /** Anything printed on the page itself, layered under the content and inside the blur source. */
     backdropContent: @Composable BoxScope.() -> Unit = {},
@@ -248,7 +249,7 @@ fun GlassScaffold(
 ) {
     val hazeState = rememberHazeState()
     CompositionLocalProvider(LocalHazeState provides hazeState) {
-        Box(Modifier.fillMaxSize()) {
+        Box(modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().nightBackdrop().then(backdrop).hazeSource(hazeState)) {
                 backdropContent()
             }

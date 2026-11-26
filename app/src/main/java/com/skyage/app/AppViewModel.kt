@@ -75,8 +75,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // Parsing the datasets and the saved flights is file IO: never do it on the main thread.
             val loaded = withContext(Dispatchers.IO) {
                 bundled.ensureLoaded()
-                store.load().also { lastKnown.putAll(store.loadSeen().mapKeys { callsignKey(it.key) }) }
+                store.load()
             }
+            val seen = withContext(Dispatchers.IO) { store.loadSeen() }
+            // The cache is read off the main thread; the map it feeds is only ever mutated here.
+            lastKnown.putAll(seen.mapKeys { callsignKey(it.key) })
             tracked = loaded
             trips = withContext(Dispatchers.IO) { store.loadTrips() }
             _state.update { it.copy(ready = true, views = buildViews(), trips = trips) }

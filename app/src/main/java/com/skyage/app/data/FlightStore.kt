@@ -4,6 +4,9 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** Followed flights, persisted as a small JSON array in app storage. */
 class FlightStore(context: Context) {
@@ -90,10 +93,21 @@ internal fun encodeFlights(flights: List<TrackedFlight>): String {
  */
 internal fun writeAtomic(target: File, text: String) {
     val staged = File(target.parentFile, target.name + ".tmp")
-    staged.writeText(text)
-    if (!staged.renameTo(target)) {
-        // A rename that cannot replace is not worth a lost write; fall back to the plain write.
-        target.writeText(text)
+    try {
+        staged.writeText(text)
+        try {
+            Files.move(
+                staged.toPath(),
+                target.toPath(),
+                StandardCopyOption.REPLACE_EXISTING,
+                StandardCopyOption.ATOMIC_MOVE,
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(staged.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    } finally {
+        // A failed move or a failed write must not leave the staged file behind to be mistaken for
+        // the real store on the next read.
         staged.delete()
     }
 }

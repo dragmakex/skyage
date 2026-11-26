@@ -146,8 +146,10 @@ private fun SkyageRoot(vm: AppViewModel) {
 
             is Screen.Detail -> {
                 val view = vm.viewFor(current.key)
+                // A deleted flight can leave a stale detail on the stack; the navigation has to
+                // move out of composition, not from inside the recomposition it is reacting to.
                 if (view == null) {
-                    screen = Screen.Home
+                    LaunchedEffect(current.key) { screen = Screen.Home }
                 } else {
                     FlightDetailScreen(
                         view = view,

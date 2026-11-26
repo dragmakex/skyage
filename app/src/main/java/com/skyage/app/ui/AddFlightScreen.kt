@@ -29,6 +29,8 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -94,14 +96,14 @@ fun AddFlightScreen(
     var slot by rememberSaveable { mutableStateOf<Slot?>(null) }
     // The flight day, not the day the user happened to add it. Saved as an epoch day so rotation
     // cannot lose the chosen date. Noon keeps the date filter from straddling a midnight.
-    var flightEpochDay by rememberSaveable { mutableStateOf(LocalDate.now().toEpochDay()) }
+    var flightEpochDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val flightDate = localNoon(flightEpochDay)
 
     val parsed = remember(numberText) { onResolve(numberText) }
     val scroll = rememberScrollState()
-    var searchTop by remember { mutableStateOf(0) }
-    var panelBottom by remember { mutableStateOf(0) }
+    var searchTop by remember { mutableIntStateOf(0) }
+    var panelBottom by remember { mutableIntStateOf(0) }
 
     // The results sit below a three-field form, which the keyboard then covers: pull the search
     // block to the top as soon as it has something to show. A search with no match is one line

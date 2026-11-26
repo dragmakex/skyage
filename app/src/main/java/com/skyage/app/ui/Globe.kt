@@ -113,7 +113,11 @@ fun FlightGlobe(
         val globe = GlobeView(cam.lonDeg, cam.latDeg)
 
         drawAtmosphere(centre, radius)
-        plateShader?.draw(this, centre, radius, cam.lonDeg, cam.latDeg)
+        // The shader only exists from Android 13 up; the guard keeps the API check honest at the
+        // call site as well as at construction, so Lint and older devices agree.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            plateShader?.draw(this, centre, radius, cam.lonDeg, cam.latDeg)
+        }
         drawGraticule(globe, centre, radius)
         drawAirportDust(airports, globe, centre, radius, dust)
         // Dims the far half of the disc after the grid: it is what makes the rim read as a curve.

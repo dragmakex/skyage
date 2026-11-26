@@ -140,7 +140,12 @@ fun ProgressRail(fraction: Double?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun StatCell(label: String, value: String, sub: String? = null, modifier: Modifier = Modifier) {
+fun StatCell(
+    modifier: Modifier = Modifier,
+    label: String,
+    value: String,
+    sub: String? = null,
+) {
     Column(modifier = modifier) {
         Text(
             text = label.uppercase(),
